@@ -1,0 +1,36 @@
+{
+ "chatId": "cmvi6z30q7vms",
+ "lock": {
+  "e": "osaurus",
+  "m": "raptor-0.6-4b-jang_6m",
+  "name": "Raptor",
+  "why": "files or calendar",
+  "agent": true
+ },
+ "note": "Auto locked this chat to Raptor with Agent mode (file and folder tools) on. Start a new chat for a fresh pick.",
+ "turns": [
+  {
+   "q": "Find the document in the Test folder on my desktop at ~/Desktop/Test and tell me what it is about",
+   "engine": "osaurus",
+   "model": "raptor-0.6-4b-jang_6m",
+   "agentBox": true,
+   "header": "Auto · locked to Raptor for this chat",
+   "label": "Auto picked Raptor (files or calendar) · locked for this chat",
+   "steps": [
+    "Looking in ~/Desktop/Test… -> private-document.md",
+    "Reading ~/Desktop/Test/private-document.md… -> [document text removed]"
+   ],
+   "reply": "[reply removed: it described a private document]"
+  },
+  {
+   "q": "Now give me a 4 sentence synopsis of that document",
+   "engine": "osaurus",
+   "model": "raptor-0.6-4b-jang_6m",
+   "agentBox": true,
+   "header": "Auto · locked to Raptor for this chat",
+   "label": "Auto picked Raptor (files or calendar) · locked for this chat",
+   "steps": [],
+   "reply": "[reply removed: it described a private document]"
+  }
+ ]
+}
