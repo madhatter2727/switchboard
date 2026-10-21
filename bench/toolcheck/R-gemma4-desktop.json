@@ -1,0 +1,19 @@
+{
+ "chatId": "cmvi8kw2b9gx0",
+ "lock": null,
+ "note": "Agent mode is on: the model can look at your files. Anything that changes files asks you first. It cannot delete.",
+ "turns": [
+  {
+   "q": "Read the whole file ~/Desktop/Test/private-document.md and quote its last sentence exactly.",
+   "engine": "ollama",
+   "model": "gemma4:e2b",
+   "agentBox": true,
+   "header": "Ollama · gemma4:e2b  (agent-capable)",
+   "label": null,
+   "steps": [
+    "Reading ~/Desktop/Test/private-document.md… -> [document text removed]"
+   ],
+   "reply": "[reply removed: it described a private document]"
+  }
+ ]
+}
