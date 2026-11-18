@@ -25,7 +25,7 @@ final class Talk: @unchecked Sendable {
         sem.wait(); return out!
     }
 
-    func start(file: String?) -> [String: Any] {
+    func start(file: String?, pause: Double? = nil) -> [String: Any] {
         guard #available(macOS 26.0, *), SpeechTranscriber.isAvailable else { return ["ok": false, "error": "Talk mode needs the on-device speech recognizer in macOS 26."] }
         _ = Self.wait { await self.stopNow() }   // never two listeners
         if file == nil {
@@ -39,9 +39,10 @@ final class Talk: @unchecked Sendable {
         let mine: Int = lock.withLock { session += 1; return session }
         return Self.wait { () -> [String: Any] in
             let lt = LiveTranscriber()
-            // Pause detector: once there has been voice, ~1.2 s of quiet tells the page the turn is over, even when
-            // the recognizer hasn't shown any words yet (short answers like "stop" often only appear when it finishes).
-            let vad = VAD()
+            // Pause detector: once there has been voice, `pause` seconds of quiet (default 2 s; Patient 3.5 s)
+            // tells the page the turn is over, even when the recognizer hasn't shown any words yet.
+            let pauseSec = min(6.0, max(1.0, pause ?? 2.0))
+            let vad = VAD(pause: pauseSec)
             lt.levelHook = { rms, secs in if vad.step(rms: rms, secs: secs) { Talk.push(["session": mine, "endOfSpeech": true]) } }
             do {
                 try await lt.start(onText: { t in Talk.push(["session": mine, "text": t, "listening": true]) }, useMic: file == nil)
@@ -69,7 +70,7 @@ final class Talk: @unchecked Sendable {
                 lt.feed(b)
                 try await Task.sleep(nanoseconds: UInt64(Double(b.frameLength) / 48000 * 1e9))
             }
-            for _ in 0..<24 where !Task.isCancelled {   // ~2 s of a quiet room
+            for _ in 0..<30 where !Task.isCancelled {   // ~2.5 s of a quiet room, enough for the 2 s pause
                 guard let b = AVAudioPCMBuffer(pcmFormat: f48, frameCapacity: 4096) else { break }
                 b.frameLength = 4096; lt.feed(b)
                 try await Task.sleep(nanoseconds: UInt64(4096.0 / 48000 * 1e9))
@@ -89,18 +90,28 @@ final class Talk: @unchecked Sendable {
     }
 }
 
-/// Nov 13: tiny voice-activity check for Talk mode. Voice = louder than 0.01 RMS (about -40 dB) for 0.15 s;
-/// then 1.2 s below 0.006 RMS = the person paused. Fires once per listening turn.
+/// Nov 13 / Nov 18: tiny voice-activity check for Talk mode. Voice = louder than 0.01 RMS (about -40 dB) for 0.15 s;
+/// then `pause` seconds below 0.006 RMS = the person paused (default 2 s; Patient setting 3.5 s). Fires once per listening turn.
 final class VAD: @unchecked Sendable {
-    private let lock = NSLock(); private var voiced = 0.0, quiet = 0.0, heard = false, fired = false
+    private let lock = NSLock(); private let pause: Double
+    private var voiced = 0.0, quiet = 0.0, heard = false, fired = false
+    init(pause: Double = 2.0) { self.pause = pause }
     func step(rms: Float, secs: Double) -> Bool {
         lock.withLock {
             if fired { return false }
             if rms > 0.01 { voiced += secs; quiet = 0; if voiced >= 0.15 { heard = true } }
             else if rms < 0.006 { quiet += secs }
-            if heard && quiet >= 1.2 { fired = true; return true }
+            if heard && quiet >= pause { fired = true; return true }
             return false
         }
+    }
+    /// Selftest helper: 0.2 s of voice, then silence, report when it fires (seconds from the start).
+    static func probe(pause: Double) -> [String: Any] {
+        let v = VAD(pause: pause)
+        var t = 0.0, firedAt: Double? = nil
+        for _ in 0..<20 { t += 0.01; if v.step(rms: 0.02, secs: 0.01) { firedAt = t } }
+        for _ in 0..<800 { t += 0.01; if v.step(rms: 0.001, secs: 0.01) { firedAt = t; break } }
+        return ["ok": true, "pause": pause, "firedAt": firedAt as Any, "expected": 0.2 + pause]
     }
 }
 

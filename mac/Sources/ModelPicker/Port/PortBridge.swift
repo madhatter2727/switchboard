@@ -183,8 +183,15 @@ enum PortTools {
                     "pages": FileWrite.pagesPermission()]
         case "speechDown": mainSync { Speech.shared.input.holdDown(currentDraft: d["draft"] as? String ?? "") }; return ["ok": true]
         case "speechUp": mainSync { Speech.shared.input.holdUp() }; return ["ok": true]
-        case "talkStart": return Talk.shared.start(file: (d["file"] as? String).flatMap { $0.isEmpty ? nil : $0 })   // Nov 13: Talk mode
+        case "talkStart":   // Nov 13: Talk mode. Nov 18: pause is the end-of-speech wait in seconds (2 default, 3.5 Patient).
+            let file = (d["file"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            let pause = (d["pause"] as? NSNumber)?.doubleValue
+            return Talk.shared.start(file: file, pause: pause)
         case "talkStop": return Talk.shared.stop()
+        case "talkVadProbe": return VAD.probe(pause: (d["pause"] as? NSNumber)?.doubleValue ?? 2.0)
+        case "typdToggle": return TypdCtl.handle(d)   // Nov 18: Notes record + chat mic use Typd
+        case "readLocal": return LocalText.read(d["path"] as? String ?? "")
+        case "writeLocal": return LocalText.write(path: d["path"] as? String ?? "", text: d["text"] as? String ?? "")
         case "openLink":   // Nov 13: clickable links in replies open in the default browser (http/https only)
             if let s = d["url"] as? String, let u = URL(string: s), let sc = u.scheme?.lowercased(), sc == "http" || sc == "https" { DispatchQueue.main.async { NSWorkspace.shared.open(u) }; return ["ok": true] }
             return ["ok": false]

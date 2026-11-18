@@ -321,7 +321,7 @@ function addMsg(cls,text,via,mo){const c=$('chat');if(c.querySelector('.empty'))
  if(cls==='assistant')text=htmlReply(text);
  if(cls==='assistant'&&/```/.test(text||''))richText(d,text,mo);else if(cls==='assistant')mdInto(d,text);else d.textContent=text;
  if(mo&&mo.atts&&mo.atts.length){const r=document.createElement('div');r.className='attrow';mo.atts.forEach(a=>{const c=document.createElement('span');c.className='chip';c.innerHTML=IC(a.kind==='image'?'img':'doc',14);c.append(' '+a.name);r.appendChild(c)});d.appendChild(r)}
- if(mo&&mo.webFiles)mo.webFiles.forEach(p=>d.appendChild(playRow(p)));tagVia(d,via);
+ if(mo&&mo.made&&mo.made.length)mo.made.forEach(x=>d.appendChild(madeRow(x)));else if(mo&&mo.webFiles)mo.webFiles.forEach(p=>d.appendChild(playRow(p)));tagVia(d,via);
  if(cls==='assistant'&&isL3(mo))l3Attach(d,mo,false); // Nov 1: Fix it on 3D results from history
  if(cls==='user'||cls==='assistant'){let ts=mo&&mo.ts;if(!ts&&!S.hist){ts=Date.now();if(mo)mo.ts=ts}if(text||mo)decorate(d,ts,mo&&typeof mo.content==='string'?mo.content:text)}
  c.appendChild(d);c.scrollTop=c.scrollHeight;return d}
@@ -425,8 +425,7 @@ const UNDO_RX=/^\s*(please\s+)?undo(\s+(that|it|the\s+last(\s+(action|change|mov
 async function localCommand(text){
  if(!S.chat)newChat();const ch=S.chat;
  const show=(reply,files)=>{ch.messages.push({role:'user',content:text});if(ch.messages.length===1)ch.title=text.slice(0,40);addMsg('user',text);
-  const d=addMsg('assistant',reply,'Instant command (no model)');(files||[]).forEach(f=>{const r=document.createElement('div');r.className='frow';r.innerHTML='<span>'+esc(f)+'</span> ';
-   [['Open','openPath'],['Reveal in Finder','revealPath']].forEach(([l,op])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>act(op,'',{path:f});r.appendChild(b)});d.appendChild(r)});
+  const d=addMsg('assistant',reply,'Instant command (no model)');(files||[]).forEach(f=>{d.appendChild(madeRow({path:f,kind:'file'}))});
   ch.messages.push({role:'assistant',content:reply,via:'Instant command (no model)',ts:Date.now()});saveChat(ch);return reply};
  if(UNDO_RX.test(text)){const r=await act('undoLast','');return show(r.text)}
  const pm=text.match(/^\s*(?:please\s+)?open\s+(?:the\s+(?:file|folder|document)\s+)?["'“]?([~\/][^"'”]*?)["'”]?\s*[.!]?\s*$/i);
@@ -539,7 +538,7 @@ window.__selftest_auto=async(qs)=>{await boot;const out=[];
   // auto-approve nothing: file tasks here are read-only questions
   reply=await p;out.push({q,picked:S.lastAuto&&S.lastAuto.name,why:S.lastAuto&&S.lastAuto.why,engine:S.sel&&S.sel.e,agent:$('agent').checked,label:(document.querySelector('#chat .msg.assistant .via')||{}).textContent||null,reply:String(reply).slice(0,160),ms:Date.now()-t})}
  return JSON.stringify(out,null,1)};
-const boot=(async()=>{try{const p=await act('prefsGet','',{key:'collapsed'});if(Array.isArray(p.value))S.collapsed=new Set(p.value)}catch{}try{const v=await act('prefsGet','',{key:'readAloudVoice'});if(v&&RA_VOICE_IDS.has(v.value))S.readAloudVoice=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudSpeed'});if(v&&RA_SPEEDS.includes(v.value))S.readAloudSpeed=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudUsed'});S.readAloudUsed=!!(v&&v.value===true)}catch{}warmKokoro();await loadChats();newChat();await refresh()})();
+const boot=(async()=>{try{const p=await act('prefsGet','',{key:'collapsed'});if(Array.isArray(p.value))S.collapsed=new Set(p.value)}catch{}try{const v=await act('prefsGet','',{key:'readAloudVoice'});if(v&&RA_VOICE_IDS.has(v.value))S.readAloudVoice=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudSpeed'});if(v&&RA_SPEEDS.includes(v.value))S.readAloudSpeed=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudUsed'});S.readAloudUsed=!!(v&&v.value===true)}catch{}try{const v=await act('prefsGet','',{key:'talkPatient'});S.talkPatient=!!(v&&v.value===true);talkApplyPause()}catch{}warmKokoro();await loadChats();newChat();await refresh()})();
 setInterval(()=>{if(!S.switching&&!S.busy)refresh()},6000);
 
 // ---------- Agent mode ----------
@@ -585,7 +584,7 @@ function describe(n,a){const p=x=>(x||'').toString();
  return {list_folder:'Looking in '+p(a.path)+'…',search_files:'Searching for “'+p(a.query)+'”…',list_files_by_date:'Finding files in '+p(a.folder||'Desktop')+' from the last '+(a.days_back??7)+' day(s)…',file_info:'Checking '+p(a.path)+'…',read_file_text:'Reading '+p(a.path)+'…',list_calendar_events:'Checking your calendar for '+p(a.range||((a.start_date||'')+' '+(a.end_date||'')).trim()||'today')+'…',copy_items:'Preparing to copy '+(Array.isArray(a.paths)?a.paths.length:1)+' item(s) to '+p(a.destination_folder)+'…',create_folder:'Preparing a new folder '+p(a.path)+'…',trash_items:'Preparing to move '+(Array.isArray(a.paths)?a.paths.length:1)+' item(s) to the Trash…',open_item:'Opening '+p(a.target)+'…',reminders:'Checking your reminders…',create_calendar_event:'Preparing to add “'+p(a.title)+'” to your calendar…',ask_photo_reader:'Asking Photo Reader about '+p(a.path)+'…',move_items:'Preparing to move '+(Array.isArray(a.paths)?a.paths.length:1)+' item(s) to '+p(a.destination_folder)+'…',rename_item:'Preparing to rename '+p(a.path)+'…',create_file:'Creating '+p(a.path)+'…',edit_file:'Preparing to edit '+p(a.path)+' ('+p(a.mode||'append')+')…',pages_new_document:'Opening a new Pages document and typing “'+p(a.text).slice(0,60)+'”…',web_search:'Searching the web for “'+p(a.query)+'”'+(a.recent?' (past '+p(a.recent)+')':'')+'…',read_web_page:'Reading the web page '+p(a.url).slice(0,90)+'…'}[n]||'Using '+n+'…'}
 function addStep(st){const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';const d=document.createElement('div');d.className='step '+(st.status||'')+(st.auto?' auto':'');
  const R=st.result?String(st.result):'';d.innerHTML=(st.auto?'<span class="autotag">'+IC('shield',13,2.4)+'Auto-approved:</span> ':'<span class="stool">'+IC('tool',15)+'</span> ')+esc(st.auto?st.text.replace(/ approved \(auto\)$/,''):st.text)+(st.auto&&st.ts?'<span class="stime">'+esc(fmtMsgTime(st.ts))+'</span>':'')+(R?(R.length>600?'<details class="res"><summary>'+esc(R.slice(0,600))+'… (show all '+R.length.toLocaleString()+' characters)</summary>'+esc(R)+'</details>':'<div class="res">'+esc(R)+'</div>'):'');
- if(st.status!=='denied'&&['create_file','edit_file','open_item'].includes(st.tool)){const wp=(st.args||{}).path||(st.args||{}).target;if(wp&&/\.html?$/i.test(wp)&&/DONE|Opened|approved/.test(String(st.result)+st.text))d.appendChild(playRow(wp))}
+ if(st.status!=='denied'){const items=madeOf([st]);if(items.length)items.forEach(x=>d.appendChild(madeRow(x)))}
  if(st.undoId&&!st.undone){const b=document.createElement('button');b.textContent='Undo';b.className='undo';b.onclick=async()=>{b.disabled=true;const r=await act('undoLast','');if(r.ok)st.undone=true;d.querySelector('.res').textContent+='\n'+r.text;if(r.ok)b.remove();else b.disabled=false;if(S.chat)saveChat(S.chat)};d.appendChild(b)}
  c.appendChild(d);c.scrollTop=c.scrollHeight;return d}
 function parseTextCalls(content){ // small models sometimes print the call as JSON text
@@ -646,7 +645,7 @@ async function sendAgent(text){
  const um=await userMsg(text);ch.messages.push(um);if(ch.messages.length===1)ch.title=text.slice(0,40);saveChat(ch);addMsg('user',text,undefined,um);showPreNote();
  const hint=S.preHint;S.preHint=null;await loadImgs(ch.messages);
  // Nov 13 (M5): the time and this message's hints ride on the user message (saved with it, so later turns resend the same bytes)
- um.note='[Switchboard note: now '+new Date().toString()+'.'+(hint?' '+hint:'')+(MAC_RX.test(text)?' This message is about the user\'s Mac: call the right Mac tool and answer only from its result.':'')+(URL_RX.test(text)?' The message contains a link: call read_web_page on it before answering.':'')+(S.web?' The user switched on "Search the web": for questions about facts, news or anything that may have changed, call web_search first and cite the links you use.':'')+']';saveChat(ch);
+ um.note='[Switchboard note: now '+new Date().toString()+'.'+(hint?' '+hint:'')+(MAC_RX.test(text)?' This message is about the user\'s Mac: call the right Mac tool and answer only from its result.':'')+(URL_RX.test(text)?' The message contains a link: call read_web_page on it before answering.':'')+(S.web?' The user switched on "Search the web": for questions about facts, news or anything that may have changed, call web_search first and cite the links you use.':'')+madeOpenNote()+']';saveChat(ch);
  const api=[{role:'system',content:sysFor(ch)},...histWithTools(ch.messages)];const turnStart=api.length-1;
  let final='';const wait=addMsg('assistant','');wait.innerHTML='<span class="think working">Working…</span><span class="elapsed"></span>';const turnFrom=ch.messages.length;
  const t0=Date.now(),tick=setInterval(()=>{const el=wait.querySelector('.elapsed');if(el)el.textContent=' · '+Math.round((Date.now()-t0)/1000)+' s · press Stop to cancel'},1000);
@@ -690,7 +689,7 @@ async function sendAgent(text){
    if(step===MAXSTEP-1)final='I used '+MAXSTEP+' tool steps in a row and paused so I do not loop forever. Say "continue" and I will keep going.';
   }
  }finally{
-  clearInterval(tick);wait.remove();final=withSources(final,ch.messages.slice(turnFrom));const mo={role:'assistant',content:final,via:S.via||undefined,ts:Date.now()};const wf=webFilesOf(ch.messages.slice(turnFrom));if(wf.length)mo.webFiles=wf;
+  clearInterval(tick);wait.remove();final=withSources(final,ch.messages.slice(turnFrom));const mo={role:'assistant',content:final,via:S.via||undefined,ts:Date.now()};const made=madeOf(ch.messages.slice(turnFrom));if(made.length)mo.made=made;const wf=webFilesOf(ch.messages.slice(turnFrom));if(wf.length)mo.webFiles=wf;
   addMsg('assistant',final,S.via,mo);ch.messages.push(mo);saveChat(ch);
   S.busy=false;$('send').hidden=false;$('stop').hidden=true}
  return final}
@@ -756,14 +755,17 @@ window.__speech=ev=>{const m=$('mic');m.classList.toggle('on',!!ev.listening);
  if(ev.text&&(micDown||micWait||ev.listening))$('input').value=ev.text;
  if(ev.text&&micWait&&!ev.listening){micWait=false;status('')}
  if(ev.warning){m.title=ev.warning;if(micDown||micWait){micDown=false;micWait=false;voiceWarn(ev.warning)}}else if(!micDown&&!micWait)clearVoiceWarn()};
-const micStart=()=>{if(S.busy||micDown)return;clearVoiceWarn();micDown=true;$('mic').title='Click to stop';status('Listening… click the mic again to stop');act('speechDown','',{draft:$('input').value})};
-const micStop=()=>{if(!micDown)return;micDown=false;micWait=true;status('Finishing…');act('speechUp','');setTimeout(()=>{if(micWait){micWait=false;if(!$('status').classList.contains('warn'))status('')}},8000)};
-const _nc=newChat;newChat=function(){clearVoiceWarn();return _nc()};
-const _send=send;send=function(t){clearVoiceWarn();if(micDown||micWait){micDown=false;micWait=false;act('speechUp','')}return _send(t)};
+const typdFocus=el=>{if(!el)return;el.focus();try{const n=el.value?el.value.length:0;if(typeof el.setSelectionRange==='function')el.setSelectionRange(n,n)}catch{}};
+async function typdGo(want,el){if(el)typdFocus(el);await new Promise(r=>setTimeout(r,40));return act('typdToggle','',{want})}
+const micStart=async()=>{if(S.busy||micDown||TALK.on)return;clearVoiceWarn();micDown=true;$('mic').classList.add('on');$('mic').title='Click to stop';status('Listening with Typd… click the mic again to stop. Nothing sends until you press Send.');
+ const r=await typdGo('start',$('input'));S.lastTypd=r;if(!r||!r.ok){micDown=false;$('mic').classList.remove('on');voiceWarn((r&&r.error)||'Typd did not start.');}};
+const micStop=async()=>{if(!micDown)return;micDown=false;micWait=false;$('mic').classList.remove('on');$('mic').title='Click to talk with Typd, click again to stop. Words go in the box; nothing sends until you press Send.';status('');await typdGo('stop',$('input'))};
+const _nc=newChat;newChat=function(){clearVoiceWarn();if(micDown)micStop();return _nc()};
+const _send=send;send=function(t){clearVoiceWarn();if(micDown||micWait)micStop();return _send(t)};
 // Toggle, not hold: holding a trackpad click for a whole sentence lets go early and cut the words off.
 $('mic').onmousedown=e=>e.preventDefault();$('mic').onclick=e=>{e.preventDefault();micDown?micStop():micStart()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&micDown)micStop()});
-act('speechInfo','').then(r=>{if(!r.available){$('mic').style.opacity=.35;$('mic').title=r.hint}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(micDown||N.rec)){if(micDown)micStop();if(N.rec)$('nRec').click()}});
+act('typdToggle','',{want:'status',dry:true}).then(r=>{if(r&&r.installed===false){$('mic').style.opacity=.35;$('mic').title='Typd is not installed, so the mic button has nothing to use.'}});
 // Photo Reader
 // The camera button sends the picture to the best picture-capable model (same ranking as Auto, see visionRoute); Photo Reader only if none exists.
 $('photo').onclick=async()=>{if(S.busy||S.switching)return;const r=await act('pickImage','');if(!r.path)return;
@@ -779,16 +781,19 @@ async function openSettings(){const b=$('sbody');$('settings').hidden=false;
   +'<h3>Address for other apps</h3><div class="row"><span class="addr">http://127.0.0.1:7777/v1</span><button type="button" id="sCopyAddr" class="smallcopy" title="Copy this address">'+IC('copy',14)+' Copy</button></div><div class="note">Other apps on this Mac can use this fixed address ('+(S.proxy?'running now':'off right now')+').</div>'
   +'<h3>Calendars to read</h3><div id="calBox" class="note">Checking calendar access… (if macOS asks, click Allow Full Access)</div>'
   +'<h3>Photo Reader</h3><div class="row">'+(ph?'Running on this Mac (port 8093)':'Photo Reader is stopped (only used as a last resort). Picture-capable models handle photos.')+'</div>'
-  +'<h3>Voice</h3><div class="note">Click the mic button to start talking and click it again when you are done (or press Esc). There is no time limit. Words go into the box; nothing is sent until you press Send. macOS asks once for Microphone and Speech Recognition. Everything stays on this Mac.</div>'
+  +'<h3>Voice</h3><div class="note">The mic button and the Record button in Notes use Typd, the dictation app on this Mac. Click the button to start, talk, then click again (or press Esc) to stop. Words go into the box; nothing is sent until you press Send. Typd must be allowed under Microphone, Accessibility, and Input Monitoring. If a click does nothing, also allow Switchboard under Accessibility (so it can press Typd\'s key for you).</div>'
   +'<h3>Read aloud</h3><div class="note">Each reply has a Read aloud button. It uses the Kokoro voice on this Mac, skips code blocks and never reads out symbols like asterisks. Click the button again to stop. Nothing is sent to the internet.</div>'
   +'<div class="row"><label for="raVoiceSel">Voice</label> <select id="raVoiceSel">'+RA_VOICES.map(([g,vs])=>'<optgroup label="'+g+'">'+vs.map(([v,n])=>'<option value="'+v+'"'+(S.readAloudVoice===v?' selected':'')+'>'+n+'</option>').join('')+'</optgroup>').join('')+'</select> <button type="button" id="raSample" class="smallcopy" title="Hear a short sample">'+IC('speaker',14)+' Play sample</button></div>'
   +'<div class="row">Speed: '+RA_SPEEDS.map(x=>'<label class="raspd"><input type="radio" name="raSpeed" value="'+x+'" '+((S.readAloudSpeed||1)===x?'checked':'')+'> '+x+'x</label>').join(' ')+'</div>'
+  +'<h3>Talk mode</h3><div class="note">Talk is a hands-free spoken conversation. It listens, sends what you said, reads the reply aloud, then listens again. It waits about 2 seconds of silence before it decides you are done. Turn on Patient if it cuts you off when you pause.</div>'
+  +'<div class="row"><label><input type="checkbox" id="talkPatient" '+(S.talkPatient?'checked':'')+'> Patient — wait a little longer when I pause (about 3.5 seconds instead of 2)</label></div>'
   +'<h3>Safety</h3><div class="note">Anything that changes files or your calendar asks you first, unless <b>Auto approve</b> is ON. Then file edits and other steps (copy, move, rename, new folder, adding a calendar event) run without asking, and each one is logged in the chat. Moving to the Trash always asks. Nothing is ever permanently deleted (Trash only). Undo Last Action is in the Edit menu, the menu bar icon, or just type “undo”.</div>'
   +'<h3>Saving memory</h3><div class="note">Switchboard\'s own models (LFM3, Bonsai, Spark, Apple) stop by themselves after 15 minutes with no messages, and start again when you next use them. Osaurus, Ollama, LM Studio, Magnitude and your other apps are never stopped by this.</div>';
  b.innerHTML=h;
  $('sCopyAddr').onclick=async e=>{const b=e.currentTarget;if(await copyText('http://127.0.0.1:7777/v1')){b.innerHTML=IC('check',14)+' Copied';setTimeout(()=>{b.innerHTML=IC('copy',14)+' Copy'},1400)}};
  $('sAuto').onchange=e=>{S.auto=e.target.checked;if(S.chat){S.chat.auto=S.auto}if(S.auto)$('cur').textContent=AUTOCUR;render()};
  $('raVoiceSel').onchange=e=>{S.readAloudVoice=e.target.value;act('prefsSet','',{key:'readAloudVoice',value:e.target.value})};$('raSample').onclick=e=>playVoiceSample(e.currentTarget);$('raSample').onmouseenter=()=>warmKokoro(true);
+ $('talkPatient').onchange=e=>{S.talkPatient=e.target.checked;talkApplyPause();act('prefsSet','',{key:'talkPatient',value:S.talkPatient})};
  b.querySelectorAll('input[name=raSpeed]').forEach(x=>x.onchange=()=>{const v=Number(x.value);S.readAloudSpeed=v;act('prefsSet','',{key:'readAloudSpeed',value:v})});
  const cal=await act('calList','');const box=$('calBox');if(!box)return;
  if(cal.denied){box.textContent=cal.text;return}
@@ -842,11 +847,44 @@ function setDialogText(text){const m=$('mtext');m.innerHTML='';text=String(text)
 const isWebCode=(lang,code)=>/^(html?|xhtml|svg)$/i.test(lang)||(/^(|text)$/i.test(lang)&&/<(!doctype html|html|canvas|body)[\s>]/i.test(code));
 function webFilesOf(msgs){const out=[];msgs.forEach(m=>{if(m.role!=='step'||m.status==='denied')return;
   const p=(m.args||{}).path||(m.args||{}).target;if(['create_file','edit_file','open_item'].includes(m.tool)&&p&&/\.html?$/i.test(p)&&/DONE|Opened|approved/.test(String(m.result)+m.text)&&!out.includes(p))out.push(p)});return out}
-function playRow(path){const r=document.createElement('div');r.className='play';
- const b=document.createElement('button');b.type='button';b.className='playbtn';b.textContent='▶ Play / Open in browser';
- b.onclick=async()=>{const o=await act('openInBrowser','',{path});status(o.ok?'Opened in '+o.browser+'.':'Could not find '+path+'.');setTimeout(()=>status(''),4000)};
- const f=document.createElement('button');f.type='button';f.textContent='Show in Finder';f.onclick=async()=>{const o=await act('openInBrowser','',{path,dry:1});act('revealPath','',{path:(o&&o.path)||path})};
- const t=document.createElement('span');t.className='sub';t.textContent=' '+path;r.append(b,f,t);return r}
+function playRow(path){return madeRow({path,kind:'html'})}
+function madeOf(msgs){const out=[];const seen=new Set();
+ msgs.forEach(m=>{if(m.role!=='step'||m.status==='denied')return;
+  const a=m.args||{},res=String(m.result||''),txt=String(m.text||'');
+  if(!/DONE|Opened|approved|created|Saved/.test(res+txt)&&m.tool!=='create_file'&&m.tool!=='pages_new_document'&&m.tool!=='edit_file')return;
+  let path=a.path||a.save_path||a.target||'';
+  if(m.tool==='pages_new_document'&&!path){const sm=res.match(/Saved it to (.+)\.?$/);if(sm)path=sm[1]}
+  if(['create_file','edit_file','pages_new_document','open_item'].includes(m.tool)||path){
+   const rec={path,kind:/\.html?$/i.test(path)?'html':(m.tool==='pages_new_document'?'pages':'file'),text:a.content||a.text||''};
+   const key=(rec.path||'')+'|'+(rec.text||'').slice(0,40);
+   if(!seen.has(key)&&(rec.path||rec.text)){seen.add(key);out.push(rec)}}
+ });return out}
+function madeOpenNote(){const t=document.querySelector('#chat .madecard textarea');const card=document.querySelector('#chat .madecard');
+ if(!card||!t)return '';const p=card.dataset.path||'';const body=String(t.value||'').slice(0,8000);
+ return ' The user has this file open in chat'+(p?' ('+p+')':'')+' and may have edited it. Use the current text below if they ask to change or continue it:\n'+body}
+function shortPath(p){return String(p||'').replace(/^\/Users\/[^/]+/,'~')}
+function madeRow(item){const path=item.path||'';const r=document.createElement('div');r.className='made'+(item.kind==='html'?' play':'');
+ if(item.kind==='html'&&path){const b=document.createElement('button');b.type='button';b.className='playbtn';b.textContent='▶ Play / Open in browser';
+  b.onclick=async()=>{const o=await act('openInBrowser','',{path});status(o.ok?'Opened in '+o.browser+'.':'Could not find '+path+'.');setTimeout(()=>status(''),4000)};r.appendChild(b)}
+ const oc=document.createElement('button');oc.type='button';oc.className='ochat';oc.textContent='Open in chat';
+ oc.onclick=ev=>{ev.preventDefault();openMade(item,r.closest('.msg')||r.closest('.step')||$('chat'))};r.appendChild(oc);
+ if(path){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Finder';
+  f.onclick=async()=>{const o=await act('openInBrowser','',{path,dry:1});act('revealPath','',{path:(o&&o.path)||path})};r.appendChild(f)}
+ if(path){const t=document.createElement('span');t.className='mpath';t.textContent=' '+shortPath(path);r.appendChild(t)}
+ return r}
+async function openMade(item,host){document.querySelectorAll('#chat .madecard').forEach(x=>x.remove());
+ const card=document.createElement('div');card.className='madecard';const path=item.path||'';card.dataset.path=path;
+ let text=item.text||'',editable=!!path,err='';
+ if(path){const r=await act('readLocal','',{path});if(r&&r.ok){text=r.text||'';editable=!!r.editable;card.dataset.path=r.path||path}else if(!text)err=(r&&r.error)||'Could not read that file.'}
+ const title=path?shortPath(card.dataset.path||path):(item.kind==='pages'?'Pages document':'Created item');
+ card.innerHTML='<h4>'+esc(title)+'</h4>'+(path?'<span class="mpath">'+esc(shortPath(card.dataset.path||path))+'</span>':'')+(err?'<div class="madestat">'+esc(err)+'</div>':'<textarea id="madeText" aria-label="File text"></textarea><div class="madebtns">'+(editable&&path?'<button type="button" id="madeSave">Save</button>':'')+(path?'<button type="button" id="madeFinder">Open in Finder</button>':'')+'<button type="button" id="madeClose">Close</button><span class="madestat" id="madeStat"></span></div>');
+ if(host&&host.parentNode===$('chat'))host.insertAdjacentElement('afterend',card);else $('chat').appendChild(card);
+ const ta=card.querySelector('textarea');if(ta){ta.value=text;ta.focus()}
+ const st=()=>card.querySelector('#madeStat');
+ const save=card.querySelector('#madeSave');if(save)save.onclick=async()=>{const w=await act('writeLocal','',{path:card.dataset.path,text:ta.value});if(st())st().textContent=(w&&w.ok)?'Saved.':((w&&w.error)||'Could not save.');if(w&&w.ok)item.text=ta.value};
+ const finder=card.querySelector('#madeFinder');if(finder)finder.onclick=()=>act('revealPath','',{path:card.dataset.path||path});
+ card.querySelector('#madeClose').onclick=()=>card.remove();
+ $('chat').scrollTop=$('chat').scrollHeight;return card}
 function richText(d,text,mo){const rx=/```([\w+#.-]*)[^\n]*\n([\s\S]*?)(?:```|$)/g;let last=0,m,k=0;
  while((m=rx.exec(text))){if(m.index>last){const s=document.createElement('span');mdInto(s,text.slice(last,m.index));d.appendChild(s)}
   d.appendChild(codeBlock(m[1]||'',m[2],mo,k++));last=rx.lastIndex}
@@ -1082,9 +1120,8 @@ const _stDoc=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='docchip'
  return JSON.stringify({chips:[...document.querySelectorAll('#atts .chip')].map(c=>c.textContent),readButton:!!document.querySelector('#atts .readpg')})};
 
 // ---------- Notes tab (Oct 29) ----------
-// Switchboard's OWN voice notes (the Bark Voice Notes app is separate and untouched). Record -> Stop -> Underdog Bark 3.0
-// Clean (Switchboard's own speech engine on port 8115, started when needed, stopped after 15 idle minutes) writes it
-// down -> saved note. List, search, edit, delete (to the Trash, always asks). "Ask about my notes" goes to LFM3 1.7B (8110).
+// Switchboard's OWN notes (the Bark Voice Notes app is separate and untouched). Nov 18: Record focuses the note and
+// starts Typd, which types into the note. Stop ends Typd and saves. "Ask about my notes" still goes to LFM3 1.7B (8110).
 const N={notes:[],cur:null,rec:false,busy:false,timer:null};
 const ndate=t=>new Date((t||0)*1000).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 const nState=t=>{$('nState').textContent=t||''};
@@ -1104,7 +1141,7 @@ function notesList(){const box=$('nList');box.innerHTML='';const q=$('nSearch').
   d.onclick=async()=>{await notesSaveIfChanged();N.cur=n;notesList();notesEdit()};box.appendChild(d)}}
 $('nSearch').oninput=()=>notesList();
 function notesEdit(){const e=$('nEdit');const n=N.cur;
- if(!n){e.innerHTML='<div class="nempty">'+(N.notes.length?'Pick a note on the left, or press Record for a new one.':'Press Record and say what\'s on your mind. When you press Stop, it becomes a note here.')+'</div>';return}
+ if(!n){e.innerHTML='<div class="nempty">'+(N.notes.length?'Pick a note on the left, or press Record for a new one.':'Press Record, then talk. Typd writes your words here. Press Stop when you\'re done.')+'</div>';return}
  e.innerHTML='<input id="nTitle" aria-label="Title"><div class="sm" id="nWhen"></div><textarea id="nText" aria-label="Note text"></textarea><div class="nrow"><button type="button" id="nSave">Save</button><button type="button" id="nOpen">Open file</button><button type="button" id="nFind">Show in Finder</button><span style="flex:1"></span><button type="button" class="ndel" id="nDel"><span class="bi" data-ic="trash" data-s="13"></span> Delete</button></div>';
  $('nTitle').value=n.title||'';$('nText').value=n.text||'';
  $('nWhen').textContent=ndate(n.created)+(n.updated&&n.updated-n.created>5?' · edited '+ndate(n.updated):'')+(n.audioSeconds?' · '+Math.round(n.audioSeconds)+' s recording':'');
@@ -1117,17 +1154,28 @@ async function notesSaveIfChanged(force){const n=N.cur;if(!n||!$('nTitle'))retur
  if(!force&&t===(n.title||'')&&x===(n.text||''))return;const r=await act('noteSave','',{id:n.id,title:t,text:x});
  if(r&&r.ok){nState('Saved.');setTimeout(()=>{if($('nState').textContent==='Saved.')nState('')},2000);await notesLoad(r.id)}else nState((r&&r.err)||'Could not save.')}
 $('nRec').onclick=async()=>{if(N.busy)return;
- if(!N.rec){await notesSaveIfChanged();const r=await act('noteRecStart','');if(!r||!r.ok){nState((r&&r.err)||'Could not start recording.');return}
-  N.rec=true;$('nRec').classList.add('on');$('nRecTxt').textContent='Stop';nState('Listening… press Stop when you\'re done.');
-  N.timer=setInterval(async()=>{const l=await act('noteRecLevel','');if(l&&l.recording){const s=Math.floor(l.secs);nState('Listening… '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+'  (press Stop when you\'re done)')}},500);return}
- clearInterval(N.timer);N.rec=false;N.busy=true;$('nRec').classList.remove('on');$('nRecTxt').textContent='Record';$('nRec').disabled=true;
- const st=await act('noteRecStop','');if(!st||!st.ok){N.busy=false;$('nRec').disabled=false;nState('Recording failed.');return}
- if(st.secs<0.7){N.busy=false;$('nRec').disabled=false;nState('That was too short to hear anything. Try again.');return}
- nState('Writing it down with Underdog Bark (on this Mac)…');const t0=Date.now();
- const r=await act('noteFromAudio','',{path:st.path});N.busy=false;$('nRec').disabled=false;
- if(!r||!r.ok){nState((r&&r.err)||'Could not turn the recording into text. The recording is kept.');return}
- nState(r.text?'Saved a new note ('+((Date.now()-t0)/1000).toFixed(1)+' s). You can fix the title or text below.':'Saved, but no words were heard. You can type the note yourself.');
- $('nSearch').value='';await notesLoad(r.id)};
+ if(!N.rec){if(TALK.on){nState('Stop Talk mode first, then record a note.');return}await notesSaveIfChanged();
+  // A fresh blank note if nothing is open, otherwise keep the open one and append by focusing it.
+  let id=(N.cur&&N.cur.id)||null;
+  if(!N.cur){const blank=await act('noteSave','',{title:'',text:''});if(!blank||!blank.ok){nState((blank&&blank.err)||'Could not start a new note.');return}id=blank.id;N._newForRec=id}
+  else N._newForRec=null;
+  $('nSearch').value='';await notesLoad(id);
+  N.rec=true;$('nRec').classList.add('on');$('nRecTxt').textContent='Stop';nState('Listening with Typd… press Stop when you\'re done.');
+  const r=await typdGo('start',$('nText'));S.lastTypd=r;
+  if(!r||!r.ok){N.rec=false;$('nRec').classList.remove('on');$('nRecTxt').textContent='Record';nState((r&&r.error)||'Typd did not start.');
+   if(N._newForRec){await act('noteTrash','',{id:N._newForRec});N._newForRec=null;N.cur=null;await notesLoad()}return}
+  typdFocus($('nText'));return}
+ // Stop
+ N.rec=false;N.busy=true;$('nRec').classList.remove('on');$('nRecTxt').textContent='Record';$('nRec').disabled=true;
+ await typdGo('stop',$('nText'));
+ const x=$('nText')?$('nText').value:'';const titleEl=$('nTitle');
+ const t=titleEl?titleEl.value.trim():'';
+ const title=(!t||t==='Voice note')?'':t;
+ if(!x.trim()){nState('Nothing was typed. You can try Record again, or type the note yourself.');
+  N.busy=false;$('nRec').disabled=false;if(N._newForRec){await act('noteTrash','',{id:N._newForRec});N._newForRec=null;N.cur=null;await notesLoad()}else typdFocus($('nText'));return}
+ const r=await act('noteSave','',{id:N.cur&&N.cur.id,title,text:x});N.busy=false;$('nRec').disabled=false;N._newForRec=null;
+ if(!r||!r.ok){nState((r&&r.err)||'Could not save the note.');return}
+ nState('Saved a new note. You can fix the title or text below.');$('nSearch').value='';await notesLoad(r.id)};
 $('nAskF').onsubmit=async ev=>{ev.preventDefault();const q=$('nAsk').value.trim();if(!q||N.asking)return;await notesSaveIfChanged();
  const pr=await act('notePrompt','',{question:q});const a=$('nAns');a.hidden=false;if(!pr||!pr.ok){a.textContent=(pr&&pr.err)||'Could not read your notes.';return}
  N.asking=true;$('nAskB').disabled=true;a.textContent='Starting LFM3…';
@@ -1414,7 +1462,9 @@ const _stM2=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='m2ask')re
 // send as a normal message (Auto routing, Agent mode and web all apply) -> read the reply aloud with Read aloud
 // (her voice and speed) -> listen again. The mic is off while thinking and speaking, so it never hears itself.
 // Tap Talk again or say "stop" to end. Test hook: S.talkFiles = [audio files] are fed instead of the mic.
-const TALK={on:false,state:'off',session:0,text:'',changed:0,timer:null,log:[],t0:0,silenceMs:1400};
+const TALK={on:false,state:'off',session:0,text:'',changed:0,timer:null,log:[],t0:0,silenceMs:2000};
+function talkApplyPause(){TALK.silenceMs=S.talkPatient?3500:2000;return TALK.silenceMs}
+S.talkPatient=false;talkApplyPause();
 const TALK_STOP_RX=/^\s*(?:ok(?:ay)?[, ]+)?(?:stop|stop talking|stop talk mode|end talk(?: mode)?|that'?s all|goodbye|bye)\s*[.!]?\s*$/i;
 function talkSet(st,extra){TALK.state=st;TALK.log.push({state:st,ms:Math.round(performance.now()-TALK.t0),...(extra||{})});
  const bar=$('talkBar'),b=$('talk');b.classList.toggle('on',st!=='off');b.title=st==='off'?'Talk: a hands-free spoken conversation':'Stop talking (or say “stop”)';
@@ -1426,7 +1476,7 @@ window.__talk=ev=>{if(!TALK.on||TALK.state!=='listening')return;if(ev.session&&e
  if(ev.endOfSpeech){if(!TALK.text)talkHeard();return} // a pause after speech with no words shown yet: finish and get them
  const t=String(ev.text||'').trim();if(t&&t!==TALK.text){TALK.text=t;TALK.changed=performance.now();$('talkHeard').textContent=t}};
 async function talkListen(){if(!TALK.on)return;TALK.text='';TALK.changed=0;talkSet('listening');
- const file=(S.talkFiles||[]).shift()||'';const r=await act('talkStart','',{file});
+ const file=(S.talkFiles||[]).shift()||'';const r=await act('talkStart','',{file,pause:TALK.silenceMs/1000});
  if(!r||!r.ok){talkEnd((r&&r.error)||'Listening did not start.');return}
  TALK.session=r.session;clearInterval(TALK.timer);
  TALK.timer=setInterval(()=>{if(!TALK.on||TALK.state!=='listening')return;if(TALK.text&&TALK.changed&&performance.now()-TALK.changed>TALK.silenceMs)talkHeard()},200)}
@@ -1505,3 +1555,69 @@ const _stM5=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='m5speed')
  for(const q of x.split('##')){const n0=S.chat.messages.length,t=Date.now();const reply=String(await send(q)||'');S.chat.title='Switchboard speed test';saveChat(S.chat);
   const steps=S.chat.messages.slice(n0).filter(z=>z.role==='step');out.runs.push({q,ms:Date.now()-t,tools:steps.map(z=>z.tool),reply:reply.slice(0,140)})}
  window.__snapReq='m5-'+eid;await sleep(900);return JSON.stringify(out,null,1)};
+
+// ---------- M7 (Nov 18): Typd on Notes/mic, Open in chat, Talk pause / Patient ----------
+const _stM7=window.__selftest;window.__selftest=async(m,e,x)=>{
+ if(!['m7typd','m7made','m7talk'].includes(m))return _stM7(m,e,x);
+ await boot;const out={ok:true};
+ if(m==='m7talk'){
+  const prev=S.talkPatient;out.defaultMs=talkApplyPause();out.defaultIs2s=TALK.silenceMs===2000;
+  openSettings();await sleep(300);
+  const box=$('talkPatient');out.hasPatient=!!box;out.patientLabel=box&&box.parentNode?box.parentNode.textContent.trim():'';
+  if(box){box.checked=true;box.onchange({target:box});await sleep(50)}
+  out.patientMs=TALK.silenceMs;out.patientIs35s=TALK.silenceMs===3500;
+  const saved=(await act('prefsGet','',{key:'talkPatient'})).value;out.prefSaved=saved===true;
+  const vad2=await act('talkVadProbe','',{pause:2});const vad35=await act('talkVadProbe','',{pause:3.5});
+  out.vad2=vad2;out.vad35=vad35;
+  out.vad2ok=Math.abs((vad2.firedAt||0)-(vad2.expected||2.2))<0.05;
+  out.vad35ok=Math.abs((vad35.firedAt||0)-(vad35.expected||3.7))<0.05;
+  S.talkPatient=!!prev;talkApplyPause();await act('prefsSet','',{key:'talkPatient',value:S.talkPatient});
+  if($('talkPatient'))$('talkPatient').checked=S.talkPatient;
+  out.restoredMs=TALK.silenceMs;out.ok=out.defaultIs2s&&out.hasPatient&&out.patientIs35s&&out.vad2ok&&out.vad35ok;
+  return JSON.stringify(out,null,1)}
+ if(m==='m7made'){
+  const dir=(x&&x.length)?x:(await act('mem','')&&null);
+  const path=(x||'')||'';
+  if(!path){out.ok=false;out.error='selftest m7made needs a scratch file path';return JSON.stringify(out,null,1)}
+  const content='Milk\nEggs\nBread';
+  const cr=await act('toolRun','',{name:'create_file',args:JSON.stringify({path,content})});
+  out.create=cr;out.createdOk=/DONE/.test(String(cr&&cr.text||''));
+  newChat();const st={role:'step',tool:'create_file',args:{path,content},text:'Creating '+path+'…',status:'done',result:cr&&cr.text,ts:Date.now()};
+  addStep(st);S.chat.messages.push(st);
+  const items=madeOf([st]);out.made=items;out.hasButtons=items.length===1;
+  const mo={role:'assistant',content:'I saved your list at '+path+'.',via:'test',ts:Date.now(),made:items};
+  const d=addMsg('assistant',mo.content,mo.via,mo);S.chat.messages.push(mo);
+  out.rowText=(d.querySelector('.made')||{}).textContent||'';
+  out.hasOpenInChat=!!d.querySelector('.ochat');out.hasOpenInFinder=!!d.querySelector('.ofinder');
+  const card=await openMade(items[0],d);await sleep(200);
+  const ta=card&&card.querySelector('textarea');out.cardShown=!!(card&&ta);out.cardText=ta?ta.value:'';
+  out.rendersContent=out.cardText.replace(/\r/g,'').trim()===content;
+  if(ta){ta.value=content+'\nButter';const save=card.querySelector('#madeSave');if(save){save.click();await sleep(300)}
+   const again=await act('readLocal','',{path:card.dataset.path||path});out.savedText=again&&again.text;out.savedOk=/Butter/.test(String(again&&again.text||''))}
+  const note=madeOpenNote();out.noteHasPath=note.indexOf(card.dataset.path||path)>=0;out.noteHasButter=/Butter/.test(note);
+  out.ok=out.createdOk&&out.hasOpenInChat&&out.hasOpenInFinder&&out.rendersContent&&out.savedOk&&out.noteHasButter;
+  return JSON.stringify(out,null,1)}
+ if(m==='m7typd'){
+  notesShow(true);await sleep(400);
+  const before=new Set(N.notes.map(n=>n.id));
+  out.dry=await act('typdToggle','',{want:'status',dry:true});
+  $('nRec').click();const until=Date.now()+8000;while(!N.rec&&Date.now()<until)await sleep(100);
+  await sleep(600);
+  out.recOn=!!N.rec;out.focused=document.activeElement&&document.activeElement.id==='nText';
+  out.state=$('nState')?$('nState').textContent:'';out.typd=S.lastTypd||null;
+  out.buttonIsStop=$('nRecTxt')&&$('nRecTxt').textContent==='Stop';
+  out.startPosted=!!(S.lastTypd&&S.lastTypd.posted);out.startedListening=!!(S.lastTypd&&S.lastTypd.listening);
+  out.alreadyOn=!!(S.lastTypd&&S.lastTypd.listeningBefore);
+  out.callsTypd=out.startPosted||(out.alreadyOn&&out.startedListening);
+  if(N.rec)$('nRec').click();
+  const until2=Date.now()+8000;while(N.rec&&Date.now()<until2)await sleep(100);
+  await sleep(400);
+  out.recOff=!N.rec;out.buttonIsRecord=$('nRecTxt')&&$('nRecTxt').textContent==='Record';
+  const created=N.notes.filter(n=>!before.has(n.id));
+  out.createdIds=created.map(n=>n.id);
+  for(const n of created){await act('noteTrash','',{id:n.id})}
+  if(created.length){N.cur=null;await notesLoad()}
+  await act('typdToggle','',{want:'stop'}); // never leave Typd listening
+  out.ok=out.focused&&out.buttonIsStop&&out.recOff&&out.callsTypd&&out.startedListening&&out.dry&&out.dry.installed!==false;
+  return JSON.stringify(out,null,1)}
+};
