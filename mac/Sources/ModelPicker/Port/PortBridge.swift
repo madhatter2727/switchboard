@@ -75,6 +75,10 @@ enum PortTools {
             return pend(mainSync { FileWrite.planPdf(args: a) })
         case "create_slideshow":
             return pend(mainSync { FileWrite.planSlideshow(args: a) })
+        case "iworkScratch":
+            return mainSync { IWorkRead.writeScratch(kind: str(a, ["kind"]) ?? "key", path: str(a, ["path"]) ?? "") }
+        case "iworkPermission":
+            return ["key": IWorkRead.permission(bundle: "com.apple.iWork.Keynote"), "numbers": IWorkRead.permission(bundle: "com.apple.iWork.Numbers")]
         case "add_reminder":
             return pend(mainAwait { await ReminderWrite.plan(args: a) })
         case "openReminders":
@@ -113,6 +117,10 @@ enum PortTools {
     // ---- other operations the window and menu call ----
     static func handle(_ op: String, _ d: [String: Any]) -> [String: Any]? {
         switch op {
+        case "iworkScratch":
+            return mainSync { IWorkRead.writeScratch(kind: d["kind"] as? String ?? "key", path: d["path"] as? String ?? "") }
+        case "iworkPermission":
+            return ["ok": true, "key": IWorkRead.permission(bundle: "com.apple.iWork.Keynote"), "numbers": IWorkRead.permission(bundle: "com.apple.iWork.Numbers")]
         case "undoLast":
             let r = mainSync { UndoLog.undoLast() }
             return ["ok": r.ok, "text": r.message]

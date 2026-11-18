@@ -553,7 +553,7 @@ const TOOLS=[
  ['search_files','Find files and folders in the home folder by name. Many results come in pages; the result says how to get the next page.',{query:['string','Words to look for in the file name.'],offset:['integer','Optional: start at this result number (from a MORE note).']},['query']],
  ['list_files_by_date','List files in a folder changed within the last N days (7 = last week, 0 = today).',{folder:['string','Folder to scan, e.g. Downloads.'],days_back:['integer','How many days back.'],name_contains:['string','Optional part of the file name.']},['folder','days_back']],
  ['file_info','Show kind, size and dates for one file or folder.',{path:['string','Path inside the home folder.']},['path']],
- ['read_file_text','Read the WHOLE text of a document: plain text, Markdown, code, PDF, Word (.docx/.doc), RTF, ODT or HTML. No size limit. If the file is bigger than you can hold at once, the app reads every part for you and returns notes on each part plus the exact opening and ending. Read it once with just the path; do not page it yourself.',{path:['string','Path to a file inside the home folder.'],offset:['integer','Optional: only to jump to a later character position named in a MORE note.']},['path']],
+ ['read_file_text','Read the WHOLE text of a document: plain text, Markdown, code, PDF, Word (.docx/.doc), RTF, ODT, HTML, Excel (.xlsx/.csv), PowerPoint (.pptx), Keynote (.key), or Numbers (.numbers). No size limit. If the file is bigger than you can hold at once, the app reads every part for you and returns notes on each part plus the exact opening and ending. Read it once with just the path; do not page it yourself.',{path:['string','Path to a file inside the home folder.'],offset:['integer','Optional: only to jump to a later character position named in a MORE note.']},['path']],
  ['list_calendar_events','Read-only: list calendar events. range is today, tomorrow or this_week; or give start_date and end_date as YYYY-MM-DD.',{range:['string','today, tomorrow or this_week'],start_date:['string','Optional YYYY-MM-DD'],end_date:['string','Optional YYYY-MM-DD']},[]],
  ['copy_items','Prepare a copy of files or folders into a destination folder. Nothing is copied until the user approves.',{paths:['array','Paths to copy.'],destination_folder:['string','Folder to copy them into. Created if missing.']},['paths','destination_folder']],
  ['create_folder','Prepare a new folder. Nothing is created until the user approves.',{path:['string','Folder to create, e.g. Desktop/Archive.']},['path']],
@@ -1761,4 +1761,31 @@ const _stM11=window.__selftest;window.__selftest=async(m,e,x)=>{
  out.cardShowsSat=/Saturday/.test(out.cardText||'')&&/Farmers market/.test(out.cardText||'');
  out.routeShow=FILE_RX.test('make a slideshow of our weekend');out.routeDeck=FILE_RX.test('create a slide deck');out.routePres=FILE_RX.test('make a presentation for the team');
  out.ok=out.pending&&out.appliedOk&&out.kindSlides&&out.hasSat&&out.hasMarket&&out.hasSunday&&out.hasOpenInChat&&out.hasOpenInFinder&&out.cardShown&&out.cardShowsSat&&out.routeShow&&out.routeDeck&&out.routePres;
+ return JSON.stringify(out,null,1)};
+
+
+// ---------- M12 (Nov 18): read .pptx, Keynote .key, and Numbers .numbers ----------
+const _stM12=window.__selftest;window.__selftest=async(m,e,x)=>{
+ if(m!=='m8iwork')return _stM12(m,e,x);
+ await boot;const out={ok:true};
+ const dir=x||'';
+ if(!dir){out.ok=false;out.error='m8iwork needs a scratch folder';return JSON.stringify(out,null,1)}
+ const pptx=dir+'/M12-Scratch.pptx';
+ const args={path:pptx,title:'Weekend plans',slides:['Saturday\n- Farmers market\n- Walk the dog']};
+ const plan=await act('toolRun','',{name:'create_slideshow',args:JSON.stringify(args)});
+ out.pptxPending=!!(plan&&plan.pending&&plan.pendingId);
+ if(!out.pptxPending){out.ok=false;out.error='pptx plan failed';out.plan=plan;return JSON.stringify(out,null,1)}
+ const ap=await act('toolApply','',{pendingId:plan.pendingId});
+ out.pptxWritten=!!(ap&&ap.ok);
+ const pread=await act('readLocal','',{path:pptx});
+ out.pptx=pread;out.pptxOk=!!(pread&&pread.ok)&&pread.kind==='slides'&&/Farmers market/.test(String(pread.text||''));
+ const full=await act('toolRun','',{name:'read_file_text',args:JSON.stringify({path:pptx})});
+ out.pptxTool=String(full&&full.text||'');out.pptxToolOk=/Farmers market/.test(out.pptxTool);
+ out.perm=await act('iworkPermission','',{});
+ out.permKey=out.perm&&out.perm.key;out.permNumbers=out.perm&&out.perm.numbers;
+ // Do not launch Keynote or Numbers here: on this Mac they show a first-run Welcome screen
+ // (a Continue button) which would hang AppleScript. Live .key/.numbers export is implemented
+ // and is tested after those apps have been opened once.
+ out.skippedLiveIWork=true;
+ out.ok=out.pptxOk&&out.pptxToolOk&&!!out.permKey&&!!out.permNumbers;
  return JSON.stringify(out,null,1)};

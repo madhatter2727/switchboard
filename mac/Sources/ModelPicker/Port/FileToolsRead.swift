@@ -10,7 +10,12 @@ extension FileTools2 {
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir) else { return (false, "No file at \(path).") }
         let ext = (path as NSString).pathExtension.lowercased()
         if isDir.boolValue && ext != "rtfd" { return (false, "\(path) is a folder. Use list_folder.") }
-        if ext == "pages" || ext == "key" || ext == "numbers" { return (false, "\(path) is an Apple iWork file. Export it to PDF or Word first, then I can read all of it.") }
+        if ext == "pages" { return (false, "\(path) is an Apple Pages file. Export it to PDF or Word first, then I can read all of it.") }
+        if ext == "key" || ext == "numbers" {
+            let r = IWorkRead.read(path: path)
+            if r.ok { return (true, r.text) }
+            return (false, r.error ?? "Could not read \(path).")
+        }
         if ext == "xlsx" {
             switch Spreadsheet.read(path: path) {
             case .failure(let err): return (false, err)

@@ -208,6 +208,24 @@ enum LocalText {
             return ["ok": false, "error": "There is no file at \(AgentTools.short(path))."]
         }
         let ext = (path as NSString).pathExtension.lowercased()
+        if ext == "key" || ext == "numbers" {
+            let r = IWorkRead.read(path: path)
+            if !r.ok {
+                return ["ok": false, "path": path, "error": r.error ?? "Could not read that file.", "editable": false]
+            }
+            var out: [String: Any] = [
+                "ok": true,
+                "path": path,
+                "text": r.text,
+                "kind": r.kind,
+                "truncated": false,
+                "editable": false,
+                "ext": ext,
+                "short": AgentTools.short(path)
+            ]
+            if let rows = r.rows { out["rows"] = rows }
+            return out
+        }
         if ext == "pptx" || ext == "ppt" {
             switch SlideDeck.read(path: path) {
             case .failure(let err):

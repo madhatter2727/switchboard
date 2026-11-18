@@ -447,6 +447,34 @@ enum ZipStore {
         return out
     }
 
+    /// Pull named binary entries (STORE or DEFLATE) out of a zip. Used for iWork Preview.pdf.
+    static func unpackData(_ data: Data, names: [String]) -> Data? {
+        let want = Set(names)
+        var i = 0
+        let bytes = [UInt8](data)
+        while i + 30 <= bytes.count {
+            let sig = u32le(bytes, i)
+            if sig == 0x02014b50 || sig == 0x06054b50 { break }
+            guard sig == 0x04034b50 else { return nil }
+            let method = Int(u16le(bytes, i + 8))
+            let comp = Int(u32le(bytes, i + 18))
+            let uncomp = Int(u32le(bytes, i + 22))
+            let nlen = Int(u16le(bytes, i + 26))
+            let elen = Int(u16le(bytes, i + 28))
+            let nameStart = i + 30
+            guard nameStart + nlen + elen + comp <= bytes.count else { return nil }
+            let name = String(bytes: bytes[nameStart ..< nameStart + nlen], encoding: .utf8) ?? ""
+            let payload = Data(bytes[nameStart + nlen + elen ..< nameStart + nlen + elen + comp])
+            if want.contains(name) {
+                if method == 0 { return payload }
+                if method == 8 { return inflate(payload, expected: uncomp) }
+                return nil
+            }
+            i = nameStart + nlen + elen + comp
+        }
+        return nil
+    }
+
     private static func inflate(_ data: Data, expected: Int) -> Data? {
         // zlib / raw deflate via Compression is overkill to import if we can use NSData; on Apple
         // platforms, withBytesNoCopy + compression_decode isn't needed: use the built-in
