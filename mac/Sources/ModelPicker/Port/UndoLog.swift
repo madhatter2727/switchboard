@@ -107,6 +107,9 @@ enum UndoLog {
         case "removeEmptyFolder":
             guard let path = step.path else { return "The undo record is missing a path." }
             return removeEmptyFolder(path)
+        case "deleteReminder":
+            guard let path = step.path else { return "The undo record is missing the reminder id." }
+            return MainActor.assumeIsolated { ReminderWrite.undo(identifier: path, createdListId: step.to) }
         default:
             return "Unknown undo step \(step.op)."
         }

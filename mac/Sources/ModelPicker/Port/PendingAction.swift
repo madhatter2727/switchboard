@@ -9,6 +9,7 @@ struct PendingAction: Identifiable, Equatable {
         case createFolder
         case trash
         case calendarEvent
+        case reminder
         case editFile
         case createFile
     }
@@ -52,6 +53,8 @@ struct PendingAction: Identifiable, Equatable {
     /// Set for an edit of an existing file.
     var editPath: String? = nil
     var editData: Data? = nil
+    var reminderList: String? = nil
+    var reminderCreateList: Bool = false
 
     var previewText: String {
         var lines = [title, summary]

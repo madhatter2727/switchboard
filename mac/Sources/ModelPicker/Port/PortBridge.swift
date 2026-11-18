@@ -73,6 +73,11 @@ enum PortTools {
             return pend(mainSync { FileWrite.planSpreadsheet(args: a) })
         case "create_pdf":
             return pend(mainSync { FileWrite.planPdf(args: a) })
+        case "add_reminder":
+            return pend(mainAwait { await ReminderWrite.plan(args: a) })
+        case "openReminders":
+            if let u = URL(string: "x-apple-reminderkit://") { NSWorkspace.shared.open(u) }
+            return ["ok": true]
         case "pages_new_document":
             let t = (a["text"] as? String) ?? (a["content"] as? String) ?? ""
             let s = str(a, ["save_path", "path", "save_as"])

@@ -104,7 +104,7 @@ enum CalendarWhen {
 extension CalendarTools {
     // The registry reads these off the main actor. They do not touch EventKit.
     nonisolated static var names: Set<String> {
-        ["calendar_events", "reminders", "create_calendar_event"]
+        ["calendar_events", "reminders", "create_calendar_event", "add_reminder"]
     }
 
     nonisolated static var definitions: [ToolDefinition] {
@@ -123,6 +123,16 @@ extension CalendarTools {
                 "List reminders that are not completed. Read-only.",
                 ["incomplete": prop("boolean", "Pass true. This tool only lists incomplete reminders.")],
                 []
+            ),
+            tool(
+                "add_reminder",
+                "Prepare a new Apple reminder. Does not add it until the user approves the card. Title is required; due date and list name are optional.",
+                [
+                    "title": prop("string", "The reminder title, e.g. Call the dentist."),
+                    "due": prop("string", "Optional due date, like 2026-11-20 or 2026-11-20T15:00 or today or tomorrow."),
+                    "list": prop("string", "Optional Reminders list name. Uses the default list when omitted. A new list is created only if this name does not already exist, and only after the user approves.")
+                ],
+                ["title"]
             ),
             tool(
                 "create_calendar_event",
@@ -146,6 +156,10 @@ extension CalendarTools {
             return .text(await events(from: start, to: end))
         case "reminders":
             return .text(await reminders())
+        case "add_reminder":
+            let action = await ReminderWrite.plan(args: args)
+            guard action.phase == .pending else { return .text(action.previewText) }
+            return ToolOutcome(text: action.previewText + "\nWaiting for approval. Nothing has been added.", pending: action)
         case "create_calendar_event":
             let action = await ActionCenter.planCalendarEvent(
                 title: firstString(args, ["title", "name", "summary"]) ?? "",

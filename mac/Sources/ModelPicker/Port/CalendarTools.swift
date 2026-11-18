@@ -182,7 +182,7 @@ enum CalendarTools {
         return canWrite(EKEventStore.authorizationStatus(for: .event))
     }
 
-    private static func ensureReminders() async -> Bool {
+    static func ensureReminders() async -> Bool {
         let status = EKEventStore.authorizationStatus(for: .reminder)
         if canRead(status) { return true }
         if status != .notDetermined { return false }
