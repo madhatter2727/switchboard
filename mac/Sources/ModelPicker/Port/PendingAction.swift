@@ -10,6 +10,7 @@ struct PendingAction: Identifiable, Equatable {
         case trash
         case calendarEvent
         case editFile
+        case createFile
     }
 
     enum Phase: Equatable {

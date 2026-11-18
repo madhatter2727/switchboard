@@ -21,6 +21,8 @@ enum ActionCenter {
             return saveCalendarEvent(action)
         case .editFile:
             return FileWrite.runEdit(action)
+        case .createFile:
+            return FileWrite.runNewFile(action)
         }
     }
 

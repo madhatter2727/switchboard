@@ -208,6 +208,24 @@ enum LocalText {
             return ["ok": false, "error": "There is no file at \(AgentTools.short(path))."]
         }
         let ext = (path as NSString).pathExtension.lowercased()
+        if ext == "xlsx" || ext == "csv" || ext == "tsv" {
+            switch Spreadsheet.read(path: path) {
+            case .failure(let err):
+                return ["ok": false, "path": path, "error": err, "editable": false]
+            case .success(let grid):
+                return [
+                    "ok": true,
+                    "path": path,
+                    "text": Spreadsheet.text(from: grid),
+                    "rows": grid,
+                    "kind": "sheet",
+                    "truncated": false,
+                    "editable": ext == "csv" || ext == "tsv",
+                    "ext": ext,
+                    "short": AgentTools.short(path)
+                ]
+            }
+        }
         let (ok, text) = mainSync { FileTools2.extractFullText(path: path) }
         var body = ok ? text : (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
         if body.isEmpty && !ok {

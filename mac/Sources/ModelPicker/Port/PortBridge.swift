@@ -69,6 +69,8 @@ enum PortTools {
             let t = (a["text"] as? String) ?? (a["content"] as? String) ?? (a["new_text"] as? String) ?? (a["replace_with"] as? String) ?? ""
             let f = (a["find"] as? String) ?? (a["old_text"] as? String)
             return pend(mainSync { FileWrite.planEdit(path: p, mode: m, text: t, find: f) })
+        case "create_spreadsheet":
+            return pend(mainSync { FileWrite.planSpreadsheet(args: a) })
         case "pages_new_document":
             let t = (a["text"] as? String) ?? (a["content"] as? String) ?? ""
             let s = str(a, ["save_path", "path", "save_as"])
@@ -93,7 +95,9 @@ enum PortTools {
         lock.lock(); let p = pendings.removeValue(forKey: pendingId); lock.unlock()
         guard let action = p else { return ["text": "That action is no longer waiting (nothing was changed).", "ok": false] }
         let done = mainSync { ActionCenter.execute(action) }
-        return ["text": done.resultText ?? (done.phase == .done ? "Done." : "Nothing changed."), "ok": done.phase == .done, "undoId": done.undoID?.uuidString ?? ""]
+        var out: [String: Any] = ["text": done.resultText ?? (done.phase == .done ? "Done." : "Nothing changed."), "ok": done.phase == .done, "undoId": done.undoID?.uuidString ?? ""]
+        if done.phase == .done, let p = done.editPath, done.kind == .createFile || done.kind == .editFile { out["files"] = [p] }
+        return out
     }
     static func cancel(pendingId: String) { lock.lock(); pendings.removeValue(forKey: pendingId); lock.unlock() }
 

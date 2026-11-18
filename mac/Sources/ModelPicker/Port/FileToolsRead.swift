@@ -11,6 +11,12 @@ extension FileTools2 {
         let ext = (path as NSString).pathExtension.lowercased()
         if isDir.boolValue && ext != "rtfd" { return (false, "\(path) is a folder. Use list_folder.") }
         if ext == "pages" || ext == "key" || ext == "numbers" { return (false, "\(path) is an Apple iWork file. Export it to PDF or Word first, then I can read all of it.") }
+        if ext == "xlsx" {
+            switch Spreadsheet.read(path: path) {
+            case .failure(let err): return (false, err)
+            case .success(let grid): return (true, Spreadsheet.text(from: grid))
+            }
+        }
         let body = readBody(path: path, ext: ext)
         if body.isEmpty { return (false, "\(path) has no text I can read.") }
         if body.hasPrefix("Couldn't ") || body == "This file isn't plain text." { return (false, body + " (\(path))") }
