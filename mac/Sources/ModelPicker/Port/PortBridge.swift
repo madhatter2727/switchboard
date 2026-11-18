@@ -71,6 +71,8 @@ enum PortTools {
             return pend(mainSync { FileWrite.planEdit(path: p, mode: m, text: t, find: f) })
         case "create_spreadsheet":
             return pend(mainSync { FileWrite.planSpreadsheet(args: a) })
+        case "create_pdf":
+            return pend(mainSync { FileWrite.planPdf(args: a) })
         case "pages_new_document":
             let t = (a["text"] as? String) ?? (a["content"] as? String) ?? ""
             let s = str(a, ["save_path", "path", "save_as"])

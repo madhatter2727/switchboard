@@ -601,7 +601,19 @@ extension FileWrite {
         action.phase = .done
         action.undoID = id
         action.editPath = path
-        action.resultText = "DONE: created \(AgentTools.short(path)). Tell the user it is done and where it is. They have an Open in chat button (to see the table here) and an Open in Finder button. They can say \"undo\" to move it to the Trash. Numbers or Excel will open it."
+        let ext = (path as NSString).pathExtension.lowercased()
+        let hint: String
+        switch ext {
+        case "xlsx", "xls":
+            hint = "They have an Open in chat button (to see the table here) and an Open in Finder button. They can say \"undo\" to move it to the Trash. Numbers or Excel will open it."
+        case "pdf":
+            hint = "They have an Open in chat button (to read it here) and an Open in Finder button. They can say \"undo\" to move it to the Trash. Preview will open it."
+        case "pptx", "key":
+            hint = "They have an Open in chat button (to see the slides here) and an Open in Finder button. They can say \"undo\" to move it to the Trash. Keynote will open it."
+        default:
+            hint = "They have an Open in chat button and an Open in Finder button. They can say \"undo\" to move it to the Trash."
+        }
+        action.resultText = "DONE: created \(AgentTools.short(path)). Tell the user it is done and where it is. " + hint
         return action
     }
 }

@@ -47,6 +47,7 @@ enum FileWrite {
         let ext = (p as NSString).pathExtension.lowercased()
         if ext == "pages" { return ["text": "To make a Pages document, use the pages_new_document tool (it opens Pages and types the text)."] }
         if ext == "xlsx" || ext == "xls" { return ["text": "To make a spreadsheet, use the create_spreadsheet tool (it writes a real Excel file that Numbers can open). The user approves first."] }
+        if ext == "pdf" { return ["text": "To make a PDF, use the create_pdf tool (it turns your text or markdown into a PDF). The user approves first."] }
         if blocked.contains(ext) { return ["text": "I can't write .\(ext) files. I can make .txt, .md, .docx (Word), .rtf, .html or code files."] }
         let fm = FileManager.default
         if fm.fileExists(atPath: p) { return ["text": "\(AgentTools.short(p)) already exists, so I did not touch it. To change it, use edit_file (the user approves first)."] }
