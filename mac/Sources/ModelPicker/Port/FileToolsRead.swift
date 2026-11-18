@@ -17,6 +17,12 @@ extension FileTools2 {
             case .success(let grid): return (true, Spreadsheet.text(from: grid))
             }
         }
+        if ext == "pptx" || ext == "ppt" {
+            switch SlideDeck.read(path: path) {
+            case .failure(let err): return (false, err)
+            case .success(let text): return (true, text)
+            }
+        }
         let body = readBody(path: path, ext: ext)
         if body.isEmpty { return (false, "\(path) has no text I can read.") }
         if body.hasPrefix("Couldn't ") || body == "This file isn't plain text." { return (false, body + " (\(path))") }

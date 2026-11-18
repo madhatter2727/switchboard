@@ -208,6 +208,23 @@ enum LocalText {
             return ["ok": false, "error": "There is no file at \(AgentTools.short(path))."]
         }
         let ext = (path as NSString).pathExtension.lowercased()
+        if ext == "pptx" || ext == "ppt" {
+            switch SlideDeck.read(path: path) {
+            case .failure(let err):
+                return ["ok": false, "path": path, "error": err, "editable": false]
+            case .success(let text):
+                return [
+                    "ok": true,
+                    "path": path,
+                    "text": text,
+                    "kind": "slides",
+                    "truncated": false,
+                    "editable": false,
+                    "ext": ext,
+                    "short": AgentTools.short(path)
+                ]
+            }
+        }
         if ext == "xlsx" || ext == "csv" || ext == "tsv" {
             switch Spreadsheet.read(path: path) {
             case .failure(let err):

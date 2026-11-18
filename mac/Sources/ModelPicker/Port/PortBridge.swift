@@ -73,6 +73,8 @@ enum PortTools {
             return pend(mainSync { FileWrite.planSpreadsheet(args: a) })
         case "create_pdf":
             return pend(mainSync { FileWrite.planPdf(args: a) })
+        case "create_slideshow":
+            return pend(mainSync { FileWrite.planSlideshow(args: a) })
         case "add_reminder":
             return pend(mainAwait { await ReminderWrite.plan(args: a) })
         case "openReminders":
