@@ -17,6 +17,7 @@ const ICONS={
  send:'<path d="M4 12 20 4l-5 16-3.5-6.5z"/>',
  chat:'<path d="M5 6h14v9H10l-4 3v-3H5z"/>',
  trash:'<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.6 2.6 0 0 1 5 .9c0 1.5-2.4 1.8-2.4 3.3"/><circle cx="12" cy="17.1" r=".85" fill="currentColor"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
  cam:'<rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="12" cy="13" r="3.2"/><path d="M8 7l1.5-3h5L16 7"/>',
  pencil:'<path d="M5 19l1-4 10-10 3 3-10 10zM14 7l3 3"/>',

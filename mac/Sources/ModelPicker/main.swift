@@ -190,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         if let res = Bundle.main.resourceURL?.appendingPathComponent("web") { web.loadFileURL(res.appendingPathComponent("index.html"), allowingReadAccessTo: res) }
         let menu = NSMenu(); let appItem = NSMenuItem(); menu.addItem(appItem)
-        let sub = NSMenu(); sub.addItem(withTitle: "About Switchboard", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""); sub.addItem(.separator()); sub.addItem(withTitle: "Hide Switchboard", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"); sub.addItem(withTitle: "Quit Switchboard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); appItem.submenu = sub
+        let sub = NSMenu(); sub.addItem(withTitle: "About Switchboard", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""); let helpApp = NSMenuItem(title: "How to use Switchboard", action: #selector(openHelp), keyEquivalent: "/"); helpApp.target = self; sub.addItem(helpApp); sub.addItem(.separator()); sub.addItem(withTitle: "Hide Switchboard", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"); sub.addItem(withTitle: "Quit Switchboard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); appItem.submenu = sub
         let editItem = NSMenuItem(); menu.addItem(editItem); let em = NSMenu(title: "Edit")
         em.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"); em.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         em.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"); em.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
@@ -258,6 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func refreshUndoMenu() {}
     @objc func quickChat() { if let b = statusItem?.button { statusClicked(b) } }
     @objc func openSettings() { showWindow(); web.evaluateJavaScript("window.__openSettings && window.__openSettings()", completionHandler: nil) }
+    @objc func openHelp() { showWindow(); web.evaluateJavaScript("window.__openHelp && window.__openHelp()", completionHandler: nil) }
     @objc func undoLastFromMenu() {
         DispatchQueue.global().async {
             let r = PortTools.handle("undoLast", [:]) ?? [:]
@@ -280,7 +281,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let u = NSMenuItem(title: "Undo Last Action", action: #selector(undoLastFromMenu), keyEquivalent: ""); u.target = self; undoStatusItem = u
         let qc = NSMenuItem(title: "Quick Chat", action: #selector(quickChat), keyEquivalent: ""); qc.target = self
         let st = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ""); st.target = self
-        m.addItem(qc); m.addItem(o); m.addItem(u); m.addItem(st); m.addItem(.separator()); m.addItem(q); statusMenu = m; statusItem = item
+        let hp = NSMenuItem(title: "How to use Switchboard", action: #selector(openHelp), keyEquivalent: ""); hp.target = self
+        m.addItem(qc); m.addItem(o); m.addItem(u); m.addItem(st); m.addItem(hp); m.addItem(.separator()); m.addItem(q); statusMenu = m; statusItem = item
         item.button?.target = self; item.button?.action = #selector(statusClicked(_:)); item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
     @objc func showWindow() { NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil) }

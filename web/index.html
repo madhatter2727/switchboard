@@ -16,7 +16,7 @@
   <div class="mem" id="mem" hidden><div class="lbl">Brain space</div><div class="bar" id="memBar" role="progressbar" aria-label="Brain space (memory in use)"><div id="memFill"></div></div><div class="sm" id="memTxt"></div><div class="sm idle" id="memIdle" title="Only Switchboard's own models (LFM3, Bonsai, Spark, Apple). They start again on your next message.">Own models stop after 15 min idle</div></div>
  </aside>
  <main>
-  <header><div class="cur"><span id="curChip" class="curchip"></span><div id="cur">No model picked yet</div></div><div id="status"></div><div class="hr"><label id="autoBox" title="Edits go through without asking. Deleting still asks."><input type="checkbox" id="autoAp"><span>Auto approve</span></label><label id="webBox" title="Look things up on the web (DuckDuckGo) before answering. Only reads web pages; never changes anything."><input type="checkbox" id="webOn"><span>Search the web</span></label><label id="agentBox"><input type="checkbox" id="agent"><span>Agent mode</span></label><button id="gear" type="button" class="ib" title="Settings" aria-label="Settings"><span class="bi" data-ic="gear" data-s="20"></span></button></div></header><div id="agentNote"></div><div id="autoNote" hidden>Auto approve is ON. Edits go through without asking. Deleting still asks. Each auto-approved step is logged in the chat.</div>
+  <header><div class="cur"><span id="curChip" class="curchip"></span><div id="cur">No model picked yet</div></div><div id="status"></div><div class="hr"><label id="autoBox" title="Edits go through without asking. Deleting still asks."><input type="checkbox" id="autoAp"><span>Auto approve</span></label><label id="webBox" title="Look things up on the web (DuckDuckGo) before answering. Only reads web pages; never changes anything."><input type="checkbox" id="webOn"><span>Search the web</span></label><label id="agentBox"><input type="checkbox" id="agent"><span>Agent mode</span></label><button id="helpBtn" type="button" class="ib helpbtn" title="How to use Switchboard" aria-label="How to use Switchboard"><span class="bi" data-ic="help" data-s="20"></span><span class="hl">Help</span></button><button id="gear" type="button" class="ib" title="Settings" aria-label="Settings"><span class="bi" data-ic="gear" data-s="20"></span></button></div></header><div id="agentNote"></div><div id="autoNote" hidden>Auto approve is ON. Edits go through without asking. Deleting still asks. Each auto-approved step is logged in the chat.</div>
   <section id="notesView" hidden>
    <div class="nhead"><div><h2>Notes</h2><div class="sm">Talk, and Switchboard writes it down. Notes stay on this Mac (separate from Bark Voice Notes).</div></div>
     <button id="nRec" type="button"><span class="bi" data-ic="mic" data-s="18"></span><span id="nRecTxt">Record</span></button></div>
@@ -42,8 +42,10 @@
  </main>
 </div>
 <div id="miniBar"><button id="miniOpen" type="button">Open full window</button><button id="miniQuit" type="button">Quit</button></div>
+<div id="help" hidden><div class="box helpbox"><div class="helphead"><h2>How to use Switchboard</h2><div class="helpsearch"><span class="bi" data-ic="search" data-s="16"></span><input id="helpQ" type="search" placeholder="Search this guide" aria-label="Search this guide"></div><button id="helpClose" type="button">Close</button></div><div class="helpbody"><nav id="helpToc" aria-label="Guide topics"></nav><article id="helpArticle"></article></div></div></div>
 <div id="settings" hidden><div class="box big"><h2>Settings</h2><div id="sbody"></div><div class="mb"><button id="sclose">Close</button></div></div></div>
 <div id="modal" hidden><div class="box"><div id="mtext"></div><input id="minput" hidden><div class="mb"><button id="mno">Cancel</button><button id="myes">OK</button></div></div></div>
 <script src="icons.js"></script>
 <script>document.querySelectorAll('.bi').forEach(e=>{e.innerHTML=IC(e.dataset.ic,+e.dataset.s||18,+e.dataset.sw||2.2)});document.querySelector('.brand .logo').innerHTML=LOGO(34);</script>
-<script src="app.js"></script></body></html>
+<script src="app.js"></script>
+<script src="help.js"></script></body></html>

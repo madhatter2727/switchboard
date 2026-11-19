@@ -363,3 +363,45 @@ body.search main>header,body.search #agentNote,body.search #autoNote,body.search
 .msg code.mdcode{font-family:ui-monospace,Menlo,monospace;font-size:.92em;background:var(--hover);padding:0 4px;border-radius:5px}
 .msg strong.mdh{display:inline-block;margin-top:4px}
 @media (prefers-reduced-motion:reduce){#talkBar .tdot{animation:none!important}}
+
+/* How to use Switchboard (bundled guide) */
+#helpBtn.helpbtn{width:auto;padding:0 12px 0 8px;height:38px;border-radius:12px;background:var(--butter);color:#3A3F5C;border:2px solid var(--line);box-shadow:2px 2px 0 var(--shadow);font:800 13px var(--font);gap:5px}
+#helpBtn.helpbtn:hover{background:#F6DC9A;border-color:var(--line);box-shadow:3px 3px 0 var(--shadow);transform:translate(-1px,-1px)}
+#helpBtn.helpbtn:active{transform:translate(1px,1px);box-shadow:0 0 0 var(--shadow)}
+#helpBtn .hl{line-height:1}
+body.mini #helpBtn{display:none}
+#help{position:fixed;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;z-index:12}
+#help[hidden]{display:none!important}
+#help .helpbox{width:min(1000px,94vw);height:min(820px,88vh);padding:0;display:flex;flex-direction:column;overflow:hidden}
+.helphead{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:2px solid var(--line);flex:none}
+.helphead h2{flex:none;margin:0;font:800 22px var(--font);letter-spacing:-.3px}
+.helpsearch{flex:1;display:flex;align-items:center;gap:8px;background:var(--field);border:2px solid var(--line);border-radius:12px;padding:4px 10px;min-width:0}
+.helpsearch input{flex:1;min-width:0;border:0;background:transparent;font:600 14px var(--font);color:var(--ink);outline:none}
+.helpsearch input::placeholder{color:var(--faint)}
+#helpClose{background:var(--mint);color:#3A3F5C;flex:none}
+.helpbody{flex:1;display:flex;min-height:0}
+#helpToc{width:220px;flex:none;overflow:auto;padding:12px 8px;border-right:2px solid var(--line);background:var(--side)}
+#helpToc a{display:block;padding:7px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font:700 13px/1.3 var(--font)}
+#helpToc a:hover{background:var(--card)}
+#helpToc a.on{background:var(--card);box-shadow:inset 3px 0 0 var(--coral)}
+#helpToc a.miss{display:none}
+#helpArticle{flex:1;overflow:auto;padding:6px 28px 40px;scroll-padding-top:8px}
+#helpArticle section{padding:20px 0;border-bottom:1px solid var(--soft)}
+#helpArticle section:last-of-type{border-bottom:0}
+#helpArticle section.miss{display:none}
+#helpArticle h3{font:800 20px/1.2 var(--font);margin:0 0 10px;letter-spacing:-.3px}
+#helpArticle p,#helpArticle li{font:600 15px/1.55 var(--font)}
+#helpArticle ul{margin:8px 0;padding-left:1.2em}
+#helpArticle li{margin:4px 0}
+#helpArticle .trythis{margin-top:14px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);box-shadow:2px 2px 0 var(--shadow)}
+#helpArticle .trythis b{display:block;font:800 11px var(--font);letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+#helpArticle table{width:100%;border-collapse:collapse;margin:12px 0;font:600 13.5px/1.4 var(--font)}
+#helpArticle th,#helpArticle td{border:1.5px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+#helpArticle th{background:var(--side);font-weight:800}
+#helpArticle .helpempty{color:var(--muted);font:700 15px var(--font);padding:24px 0}
+@media (max-width:720px){
+ #help .helpbox{width:96vw;height:92vh}
+ .helpbody{flex-direction:column}
+ #helpToc{width:auto;border-right:0;border-bottom:2px solid var(--line);max-height:28%;display:flex;flex-wrap:wrap;gap:4px;padding:8px}
+ #helpToc a{padding:5px 8px}
+}
