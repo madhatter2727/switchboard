@@ -1210,15 +1210,18 @@ function notesEdit(){const e=$('nEdit');const n=N.cur;
  $('nOpen').onclick=()=>act('openPath','',{path:n.md});$('nFind').onclick=()=>act('revealPath','',{path:n.md});
  $('nDel').onclick=async()=>{if(!(await dialog('Delete the note "'+(n.title||'Voice note')+'"? It goes to the Trash (with its recording), so you can still get it back.')))return;
   const r=await act('noteTrash','',{id:n.id});if(!r||!r.ok){nState('Could not move that note to the Trash.');return}N.cur=null;nState('Moved to the Trash.');notesLoad()}}
-async function notesSaveIfChanged(force){const n=N.cur;if(!n||!$('nTitle')||N._saving)return !N._saving?true:N._saving;
+async function notesSaveIfChanged(force,keepOpen){const n=N.cur;if(!n||!$('nTitle')||N._saving)return !N._saving?true:N._saving;
  const title=$('nTitle').value.trim(),text=$('nText').value;
  if(!force&&title===(n.title||'')&&text===(n.text||''))return true;
  N._saving=true;
  const args={title,text};if(n.id&&!n._draft)args.id=n.id;
  const r=await act('noteSave','',args);N._saving=false;
  if(r&&r.ok){nState('Saved.');setTimeout(()=>{if($('nState').textContent==='Saved.')nState('')},2000);
-  const id=r.id||n.id;N.cur={...n,...r,id,_draft:false};delete N.cur.ok;delete N.cur.err;
-  await notesLoad(id);return true}
+  const id=r.id||n.id;
+  if(keepOpen){N.cur={...n,...r,id,_draft:false};delete N.cur.ok;delete N.cur.err;await notesLoad(id);return true}
+  const listed=await act('noteList','');N.notes=(listed&&listed.notes)||[];
+  N.cur={_draft:true,title:'',text:'',created:Date.now()/1000};
+  notesList();notesEdit();if($('nTitle'))$('nTitle').focus();return true}
  nState((r&&r.err)||'Could not save.');return false}
 async function notesNew(){if(N.busy||N.rec){nState('Stop recording first, then start a new note.');return}
  const a=await notesAskIfDirty();if(a==='cancel')return;
@@ -1226,7 +1229,7 @@ async function notesNew(){if(N.busy||N.rec){nState('Stop recording first, then s
  notesList();notesEdit();if($('nTitle'))$('nTitle').focus()}
 $('nNew').onclick=()=>notesNew();
 $('nRec').onclick=async()=>{if(N.busy)return;
- if(!N.rec){if(TALK.on){nState('Stop Talk mode first, then record a note.');return}await notesSaveIfChanged();
+ if(!N.rec){if(TALK.on){nState('Stop Talk mode first, then record a note.');return}await notesSaveIfChanged(false,true);
   // A fresh blank note if nothing is open, otherwise keep the open one and append by focusing it.
   let id=(N.cur&&N.cur.id)||null;
   if(!N.cur){const blank=await act('noteSave','',{title:'',text:''});if(!blank||!blank.ok){nState((blank&&blank.err)||'Could not start a new note.');return}id=blank.id;N._newForRec=id}
@@ -1286,31 +1289,42 @@ const _stNotesA=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='notes
  return JSON.stringify({answer:$('nAns').textContent,secs,lfm3WasOn:was})};
 
 
-// selftest m14notes (Nov 23): New note, Save keeps the editor, several notes in a row, unsaved prompt. Scratch notes are moved to the Trash.
+// selftest m14notes (Nov 23): New note, Save clears the editor and lists the note, three notes in a row, edit+resave updates, unsaved prompt. Scratch notes are moved to the Trash.
 const _stM14N=window.__selftest;window.__selftest=async(m,e,x)=>{
  if(m!=='m14notes')return _stM14N(m,e,x);
  await boot;notesShow(true);await sleep(400);
  const out={ids:[]};const mark='Switchboard scratch M14 ';
  const trash=async id=>{if(id){await act('noteTrash','',{id});}};
+ const listed=title=>(N.notes||[]).filter(n=>(n.title||'').includes(title));
+ const cleared=()=>!!($('nTitle')&&$('nText')&&!$('nTitle').value.trim()&&!$('nText').value&&N.cur&&N.cur._draft&&!document.querySelector('#nEdit .nempty'));
  try{
   $('nNew').click();await sleep(200);
   out.hasNew=!!$('nNew')&&getComputedStyle($('nNew')).display!=='none';
   out.draftOpen=!!(N.cur&&N.cur._draft)&&!!$('nTitle');
   $('nTitle').value=mark+'Apples';$('nText').value='Buy apples and oats.';
-  $('nSave').click();await sleep(600);
+  $('nSave').click();await sleep(700);
   out.afterSaveEditor=($('nText')&&$('nText').value)||'';
-  out.afterSaveTitle=($('nTitle')&&$('nTitle').value)||'';
-  out.notCleared=out.afterSaveEditor.includes('apples')&&!document.querySelector('#nEdit .nempty');
-  out.inList=(N.notes||[]).some(n=>n.id=== (N.cur&&N.cur.id) && /Apples/.test(n.title||''));
-  if(N.cur&&N.cur.id)out.ids.push(N.cur.id);
-  $('nNew').click();await sleep(200);
-  out.secondDraft=!!(N.cur&&N.cur._draft);
+  out.cleared1=cleared();
+  const a=listed('Apples');out.inList=a.length===1;if(a[0])out.ids.push(a[0].id);
   $('nTitle').value=mark+'Bread';$('nText').value='Sourdough loaf.';
-  $('nSave').click();await sleep(600);
-  if(N.cur&&N.cur.id)out.ids.push(N.cur.id);
-  out.twoNotes=out.ids.length===2 && (N.notes||[]).filter(n=>out.ids.includes(n.id)).length===2;
-  out.secondVisible=($('nText')&&$('nText').value||'').includes('Sourdough');
-  $('nNew').click();await sleep(150);
+  $('nSave').click();await sleep(700);
+  out.cleared2=cleared();
+  const b=listed('Bread');if(b[0])out.ids.push(b[0].id);
+  $('nTitle').value=mark+'Milk';$('nText').value='A bottle of milk.';
+  $('nSave').click();await sleep(700);
+  out.cleared3=cleared();
+  const c=listed('Milk');if(c[0])out.ids.push(c[0].id);
+  out.threeNotes=out.ids.length===3 && new Set(out.ids).size===3 && out.ids.every(id=>(N.notes||[]).some(n=>n.id===id));
+  out.eachOnce=['Apples','Bread','Milk'].every(t=>listed(t).length===1);
+  const first=(N.notes||[]).find(n=>n.id===out.ids[0]);
+  if(first){N.cur=first;notesList();notesEdit();await sleep(200)}
+  out.editOpened=!!($('nText')&&($('nText').value||'').includes('apples'));
+  $('nText').value='Buy apples, oats, and milk.';
+  $('nSave').click();await sleep(700);
+  out.clearedAfterEdit=cleared();
+  const again=listed('Apples');
+  out.updatedOnce=again.length===1&&again[0]&&again[0].id===out.ids[0]&&/oats, and milk/.test(again[0].text||'');
+  out.noDuplicate=(N.notes||[]).filter(n=>out.ids.includes(n.id)||/Switchboard scratch M14 /.test(n.title||'')).length===3;
   $('nTitle').value=mark+'Unsaved';$('nText').value='This should be discarded.';
   const p1=notesNew();await sleep(250);
   out.prompt=!$('modal').hidden && /Save this note first/.test($('mtext').textContent||'');
@@ -1321,7 +1335,7 @@ const _stM14N=window.__selftest;window.__selftest=async(m,e,x)=>{
   $('mother').click();await sleep(200);await p2;
   out.discarded=!!(N.cur&&N.cur._draft)&&!($('nText')&&($('nText').value||'').includes('discarded'));
   out.unsavedNotListed=!(N.notes||[]).some(n=>/Unsaved/.test(n.title||''));
-  out.ok=!!(out.hasNew&&out.draftOpen&&out.notCleared&&out.inList&&out.twoNotes&&out.secondVisible&&out.prompt&&out.cancelKept&&out.discarded&&out.unsavedNotListed);
+  out.ok=!!(out.hasNew&&out.draftOpen&&out.cleared1&&out.cleared2&&out.cleared3&&out.inList&&out.threeNotes&&out.eachOnce&&out.editOpened&&out.clearedAfterEdit&&out.updatedOnce&&out.noDuplicate&&out.prompt&&out.cancelKept&&out.discarded&&out.unsavedNotListed);
  }finally{for(const id of out.ids)await trash(id);await notesLoad();N.cur=null;notesList();notesEdit()}
  return JSON.stringify(out,null,1)};
 
