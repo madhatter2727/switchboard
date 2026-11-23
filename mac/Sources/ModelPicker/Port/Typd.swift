@@ -205,7 +205,7 @@ enum LocalText {
             return ["ok": false, "error": "That file is outside the folders Switchboard is allowed to open."]
         }
         guard FileManager.default.fileExists(atPath: path) else {
-            return ["ok": false, "error": "There is no file at \(AgentTools.short(path))."]
+            return ["ok": false, "error": IWorkRead.missingPathMessage(path)]
         }
         let ext = (path as NSString).pathExtension.lowercased()
         if ext == "key" || ext == "numbers" {

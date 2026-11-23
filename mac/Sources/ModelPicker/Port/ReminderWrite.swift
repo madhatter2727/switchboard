@@ -20,19 +20,26 @@ enum ReminderWrite {
             allDay = parsed.allDay
         }
         let listName = str(args, ["list", "list_name", "calendar", "in"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let createRequested = flag(args, ["create_list", "createList", "make_list", "create_if_missing"], default: true)
         guard await CalendarTools.ensureReminders() else {
             return .failed(kind: .reminder, summary: CalendarTools.denialReminders)
         }
         let existing = reminderLists()
+        let names = existing.map(\.title).filter { !$0.isEmpty }
+        let namesNote = names.isEmpty ? "I can't see any Reminders lists I can add to." : "Your lists are: " + names.joined(separator: ", ") + "."
         let chosen: EKCalendar?
         var willCreate = false
         if listName.isEmpty {
             chosen = defaultList() ?? existing.first
             if chosen == nil {
-                return .failed(kind: .reminder, summary: "There's no Reminders list I can add to.")
+                return .failed(kind: .reminder, summary: "There's no Reminders list I can add to. \(namesNote)")
             }
         } else if let found = existing.first(where: { $0.title.compare(listName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
             chosen = found
+        } else if !createRequested {
+            return .failed(kind: .reminder, summary: "There's no Reminders list named “\(listName)”. I did not add this reminder, and I did not create that list. \(namesNote) You can make the list in the Reminders app and ask again, or ask me to add it to an existing list.")
+        } else if writableReminderSource() == nil {
+            return .failed(kind: .reminder, summary: "There's no Reminders list named “\(listName)”, and I can't create a new list on this account. \(namesNote) I did not add this reminder.")
         } else {
             chosen = nil
             willCreate = true
@@ -40,12 +47,12 @@ enum ReminderWrite {
         var summary = "Add reminder “\(title)”"
         if let due {
             let when = due.formatted(date: .complete, time: allDay ? .omitted : .shortened)
-            summary += allDay ? " due \(when)" : " due \(when)"
+            summary += " due \(when)"
         }
         let listLabel = chosen?.title ?? listName
         summary += " to the “\(listLabel)” list."
         if willCreate {
-            summary += " This will also create a new Reminders list named “\(listName)”."
+            summary += " That list does not exist yet, so this will also create a new Reminders list named “\(listName)” in the same account as your default list. If you do not want a new list, deny this and ask me to use a list you already have."
         }
         summary += "\nNothing is saved until you approve."
         var a = PendingAction(
@@ -71,7 +78,7 @@ enum ReminderWrite {
     static func save(_ action: PendingAction) -> PendingAction {
         var action = action
         guard let title = action.eventTitle, !title.isEmpty else {
-            action.phase = .failed; action.resultText = "That reminder is missing a title."; return action
+            action.phase = .failed; action.resultText = "That reminder is missing a title. Nothing was added."; return action
         }
         let status = EKEventStore.authorizationStatus(for: .reminder)
         guard status == .fullAccess || status == .writeOnly else {
@@ -81,25 +88,35 @@ enum ReminderWrite {
         let listName = action.reminderList?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var createdList: EKCalendar? = nil
         let calendar: EKCalendar
-        if let existing = reminderLists().first(where: { $0.title.compare(listName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
+        if listName.isEmpty, let fallback = defaultList() ?? reminderLists().first {
+            calendar = fallback
+        } else if let existing = reminderLists().first(where: { $0.title.compare(listName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
             calendar = existing
         } else if action.reminderCreateList, !listName.isEmpty {
             let cal = EKCalendar(for: .reminder, eventStore: store)
             cal.title = listName
-            if let src = store.sources.first(where: { $0.sourceType == .local }) ?? store.sources.first(where: { $0.sourceType == .calDAV }) ?? store.defaultCalendarForNewReminders()?.source ?? store.sources.first {
+            if let src = writableReminderSource() {
                 cal.source = src
             } else {
-                action.phase = .failed; action.resultText = "There's no Reminders account I can add a list to."; return action
+                action.phase = .failed
+                action.resultText = "Couldn't add the reminder: there's no Reminders account I can add a list to. Nothing was added."
+                return action
             }
             do { try store.saveCalendar(cal, commit: true) } catch {
-                action.phase = .failed; action.resultText = "Couldn't create the list “\(listName)”: \(error.localizedDescription)"; return action
+                action.phase = .failed
+                action.resultText = "Couldn't create the list “\(listName)”: \(error.localizedDescription) Nothing was added."
+                return action
             }
             createdList = cal
             calendar = cal
-        } else if let fallback = defaultList() ?? reminderLists().first {
+        } else if listName.isEmpty, let fallback = defaultList() ?? reminderLists().first {
             calendar = fallback
         } else {
-            action.phase = .failed; action.resultText = "There's no Reminders list I can add to."; return action
+            let names = reminderLists().map(\.title).filter { !$0.isEmpty }
+            let namesNote = names.isEmpty ? "I can't see any Reminders lists I can add to." : "Your lists are: " + names.joined(separator: ", ") + "."
+            action.phase = .failed
+            action.resultText = "There's no Reminders list named “\(listName.isEmpty ? "that name" : listName)”, and I did not add this reminder to a different list. \(namesNote)"
+            return action
         }
         let rem = EKReminder(eventStore: store)
         rem.calendar = calendar
@@ -114,13 +131,17 @@ enum ReminderWrite {
         }
         do { try store.save(rem, commit: true) } catch {
             if let createdList { try? store.removeCalendar(createdList, commit: true) }
-            action.phase = .failed; action.resultText = "Couldn't add the reminder: \(error.localizedDescription)"; return action
+            action.phase = .failed
+            action.resultText = "Couldn't add the reminder: \(error.localizedDescription) Nothing was added."
+            return action
         }
         let steps = [UndoStep(op: "deleteReminder", from: nil, to: createdList?.calendarIdentifier, path: rem.calendarItemIdentifier)]
         guard let id = UndoLog.record(kind: "reminder", summary: "Add reminder “\(title)”", steps: steps) else {
             try? store.remove(rem, commit: true)
             if let createdList { try? store.removeCalendar(createdList, commit: true) }
-            action.phase = .failed; action.resultText = "Could not save the undo log, so I did not keep the reminder."; return action
+            action.phase = .failed
+            action.resultText = "Could not save the undo log, so I did not keep the reminder. Nothing was added."
+            return action
         }
         action.phase = .done
         action.undoID = id
@@ -159,6 +180,15 @@ enum ReminderWrite {
         return reminderLists().first
     }
 
+    /// Prefer the same account as the default Reminders list (usually iCloud), not a hidden local source.
+    private static func writableReminderSource() -> EKSource? {
+        if let d = defaultList() { return d.source }
+        let store = CalendarTools.store
+        if let s = store.sources.first(where: { $0.sourceType == .calDAV }) { return s }
+        if let s = store.sources.first(where: { $0.sourceType == .local }) { return s }
+        return store.sources.first
+    }
+
     private static func parseDue(_ raw: String) -> CalendarWhen.Parsed? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         // Date-only values are local all-day, not UTC midnight (which is the previous evening here).
@@ -187,5 +217,18 @@ enum ReminderWrite {
             if let s = args[k] as? String, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return s }
         }
         return ""
+    }
+
+    private static func flag(_ args: [String: Any], _ keys: [String], default def: Bool) -> Bool {
+        for k in keys {
+            if let b = args[k] as? Bool { return b }
+            if let n = args[k] as? NSNumber { return n.boolValue }
+            if let s = args[k] as? String {
+                let t = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if ["true", "yes", "1"].contains(t) { return true }
+                if ["false", "no", "0"].contains(t) { return false }
+            }
+        }
+        return def
     }
 }

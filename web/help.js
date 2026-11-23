@@ -20,7 +20,7 @@ T('Open Switchboard and look at the left side. Your saved chats are at the top, 
 '<li>A short, plain hello with no files → sometimes Apple’s built-in model.</li>'+
 '<li>Anything else → Bonsai 4B, the usual quick-chat pick.</li>'+
 '</ul>'+
-'<p>You can also skip Auto and click a model on the left to pick it yourself. It may take a moment to wake up. A green light means it’s ready; yellow means it’s still starting.</p>'+
+'<p>You can also skip Auto and click a model on the left to pick it yourself. It may take a moment to wake up. A green light means it’s ready; yellow means it’s still starting. To go back to Auto, click <b>Auto (recommended)</b> — or the Auto heading just above it — and the top of the window will switch back to Auto for this chat.</p>'+
 T('Click <b>New chat</b> and leave Auto selected. Type a short hello and send it. The reply will name the model Auto picked. For a different pick next time, start another new chat.')},
 {id:'models',title:'The models, in plain words',html:
 '<p>Here are the models you can pick, and what each one is good at. <b>Tools</b> means the model can do things on your Mac (find a file, make a PDF, add a reminder) instead of only chatting. That is what <b>Agent mode</b> turns on. Models marked “chat only” can only write replies.</p>'+
@@ -46,7 +46,7 @@ T('Click in the box that says “Ask anything…”. Type a short sentence, pres
 {id:'typd',title:'Talking instead of typing (Typd)',html:
 '<p>The round <b>mic</b> button next to the message box starts <b>Typd</b>, the dictation app already on this Mac. Switchboard focuses the box and taps Typd’s key (Right Command, unless you changed it in Typd’s settings). Your words appear in the box. Nothing is sent until you press <b>Send</b>.</p>'+
 '<p>Click the mic again, or press Esc, to stop. There is no time limit.</p>'+
-'<p>The <b>Record</b> button in Notes works the same way: Typd types into the new note, and Stop ends it and saves.</p>'+
+'<p>The <b>Record</b> button in Notes works the same way: Typd types into the new note, and Stop ends it and saves. After you press Stop, Switchboard waits a moment for the words to appear before it decides nothing was typed.</p>'+
 '<p>Talk mode (the next section) is different — it does not use Typd.</p>'+
 '<p>If Typd does not start, check System Settings → Privacy &amp; Security. Typd needs Microphone, Accessibility, and Input Monitoring. Switchboard needs Accessibility so it can press Typd’s key for you.</p>'+
 T('Click the round mic next to the message box, say a short sentence, click the mic again, and read the words in the box before you press Send.')},
@@ -86,7 +86,7 @@ T('Click the camera button (or paste a photo), type “What’s in this picture?
 '<li>Word documents</li>'+
 '<li>Excel spreadsheets (.xlsx) and CSV files (a simple table saved as text)</li>'+
 '<li>PowerPoint slideshows (.pptx)</li>'+
-'<li>Keynote (.key) and Numbers (.numbers)</li>'+
+'<li>Keynote (.key) and Numbers (.numbers). If you ask it to read a .key, it reads that Keynote file — not a PowerPoint with the same name. If Keynote cannot be used (for example a permission is off), it will say so clearly. Switchboard can make a PowerPoint that Keynote opens; it does not write a native .key file, and it will tell you if you asked for one.</li>'+
 '<li>Plain text and many other documents</li>'+
 '</ul>'+
 '<p>A <b>scanned</b> PDF is a picture of a page, with no text you can select. For those, attach the PDF and click <b>Read pages</b> on its chip. Switchboard looks at each page and writes the words down. You can Stop and pick up later, then ask questions in the same chat.</p>'+
@@ -95,8 +95,8 @@ T('Click the camera button (or paste a photo), type “What’s in this picture?
 T('Click the paperclip, attach a PDF from your Desktop, and ask “What is this about?” For a scanned PDF, click Read pages on the chip first.')},
 {id:'make',title:'Making and changing things',html:
 '<p>With a model that can use <b>tools</b> (and <b>Agent mode</b> on — Auto turns this on for files, calendar, and reminders), you can ask Switchboard to:</p><ul>'+
-'<li>Make a document (a Word .docx that Pages can open, unless you asked for plain text), a spreadsheet (opens in Numbers or Excel), a PDF, or a slideshow (opens in Keynote or PowerPoint)</li>'+
-'<li>Add a reminder or a calendar event</li>'+
+'<li>Make a document (a Word .docx that Pages can open, unless you asked for plain text), a spreadsheet (opens in Numbers or Excel), a PDF, or a slideshow (a PowerPoint .pptx that Keynote or PowerPoint can open, with every slide and bullet you asked for)</li>'+
+'<li>Add a reminder or a calendar event. The Approve card says exactly which Reminders list will be used, and whether a new list will be created. If something cannot be added, you will see a clear message and nothing is saved. Undo removes a reminder you just added.</li>'+
 '<li>Move or rename a file, or move something to the Trash</li>'+
 '</ul>'+
 '<p>You will usually see an <b>Approve</b> / <b>Deny</b> card first, with a short preview of the plan. Read it, then choose. <b>Auto approve</b> (at the top of the window) lets edits go through without asking. Moving something to the Trash still asks every time.</p>'+

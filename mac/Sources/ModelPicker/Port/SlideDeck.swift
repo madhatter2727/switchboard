@@ -145,9 +145,37 @@ enum SlideDeck {
     // MARK: - parse helpers
 
     private static func slidesFrom(_ args: [String: Any]) -> [Slide] {
-        if let arr = args["slides"] as? [Any] { return arr.compactMap(slide(from:)) }
-        if let arr = args["pages"] as? [Any] { return arr.compactMap(slide(from:)) }
+        if let slides = decodeSlideList(args["slides"]) ?? decodeSlideList(args["pages"]) {
+            return slides
+        }
         return []
+    }
+
+    /// Accept an array, a single slide, a markdown/plaintext block, or a JSON array encoded as a string.
+    private static func decodeSlideList(_ raw: Any?) -> [Slide]? {
+        guard let raw else { return nil }
+        if let arr = raw as? [Any] {
+            let slides = arr.compactMap(slide(from:))
+            return slides.isEmpty ? nil : slides
+        }
+        if let d = raw as? [String: Any] {
+            if let s = slide(from: d) { return [s] }
+            return nil
+        }
+        if let s = raw as? String {
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty { return nil }
+            if let data = t.data(using: .utf8),
+               let obj = try? JSONSerialization.jsonObject(with: data),
+               let nested = decodeSlideList(obj) {
+                return nested
+            }
+            let md = slidesFromMarkdown(t, fallbackTitle: "")
+            if md.count >= 2 { return md }
+            let block = slideFromBlock(t)
+            if !block.title.isEmpty || !block.bullets.isEmpty { return [block] }
+        }
+        return nil
     }
 
     private static func slide(from raw: Any) -> Slide? {
@@ -427,7 +455,11 @@ extension FileWrite {
                 raw = base.replacingOccurrences(of: "/", with: "-") + ".pptx"
             }
             let ext = (raw as NSString).pathExtension.lowercased()
-            if ext != "pptx" {
+            var askedKey = false
+            if ext == "key" {
+                askedKey = true
+                raw = ((raw as NSString).deletingPathExtension) + ".pptx"
+            } else if ext != "pptx" && ext != "ppt" {
                 raw = ((raw as NSString).deletingPathExtension) + ".pptx"
             }
             let dest: String
@@ -436,17 +468,22 @@ extension FileWrite {
             case .success(let p): dest = p
             }
             if FileManager.default.fileExists(atPath: dest) {
-                return .failed(kind: .createFile, summary: "\(AgentTools.short(dest)) already exists, so I did not touch it. Pick a new name, or use a different folder.")
+                let keyNote = askedKey ? " You asked for a Keynote .key file; Switchboard would have saved a PowerPoint instead as \(AgentTools.short(dest)), but that file already exists. I did not touch it or write a .key." : ""
+                return .failed(kind: .createFile, summary: "\(AgentTools.short(dest)) already exists, so I did not touch it.\(keyNote) Pick a new name, or use a different folder.")
             }
             let data = SlideDeck.build(deck)
             if data.isEmpty {
                 return .failed(kind: .createFile, summary: "I could not build that slideshow.")
             }
+            var warning = ""
+            if askedKey {
+                warning = "You asked for a Keynote .key file. Switchboard cannot write a native .key, so this will save a PowerPoint at \(AgentTools.short(dest)) that Keynote can open. It will not create or overwrite a .key with the same name.\n"
+            }
             var a = PendingAction(
                 id: UUID(),
                 kind: .createFile,
                 title: "Create slideshow \(AgentTools.short(dest))",
-                summary: deck.preview + "\nNothing is written until you approve. Existing files are never overwritten. Keynote or PowerPoint will open this file.",
+                summary: warning + deck.preview + "\nNothing is written until you approve. Existing files are never overwritten. Keynote or PowerPoint will open this file.",
                 transfers: [],
                 warnings: [],
                 phase: .pending,

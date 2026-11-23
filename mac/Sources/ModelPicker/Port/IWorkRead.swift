@@ -21,6 +21,20 @@ enum IWorkRead {
         return Outcome(ok: false, text: "", kind: "file", error: "This is not a Keynote or Numbers file.")
     }
 
+    /// If a .key is missing, mention a same-name .pptx but never treat that as the file we were asked to read.
+    static func missingPathMessage(_ path: String) -> String {
+        let short = AgentTools.short(path)
+        var msg = "There is no file at \(short)."
+        let ext = (path as NSString).pathExtension.lowercased()
+        if ext == "key" {
+            let pptx = ((path as NSString).deletingPathExtension) + ".pptx"
+            if FileManager.default.fileExists(atPath: pptx) {
+                msg += " There is a PowerPoint file at \(AgentTools.short(pptx)). I did not open that instead. If you want that file, ask me to read the .pptx."
+            }
+        }
+        return msg
+    }
+
     /// Test helper: write a tiny Keynote or Numbers file at path. Not a model tool.
     static func writeScratch(kind: String, path: String) -> [String: Any] {
         let ext = kind == "numbers" ? "numbers" : "key"

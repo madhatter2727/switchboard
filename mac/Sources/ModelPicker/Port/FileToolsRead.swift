@@ -7,7 +7,7 @@ extension FileTools2 {
     /// Full extracted text for the agent's read_file_text: plain text, PDF, Word (.docx/.doc), RTF/RTFD, ODT, HTML. No cap.
     static func extractFullText(path: String) -> (Bool, String) {
         var isDir = ObjCBool(false)
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir) else { return (false, "No file at \(path).") }
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir) else { return (false, IWorkRead.missingPathMessage(path)) }
         let ext = (path as NSString).pathExtension.lowercased()
         if isDir.boolValue && ext != "rtfd" { return (false, "\(path) is a folder. Use list_folder.") }
         if ext == "pages" { return (false, "\(path) is an Apple Pages file. Export it to PDF or Word first, then I can read all of it.") }
@@ -42,7 +42,7 @@ extension FileTools2 {
         case .success(let path):
             var isDirectory = ObjCBool(false)
             guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
-                return "No file at \(path)."
+                return IWorkRead.missingPathMessage(path)
             }
             let ext = (path as NSString).pathExtension.lowercased()
             if isDirectory.boolValue && ext != "rtfd" {
