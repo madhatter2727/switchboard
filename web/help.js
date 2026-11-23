@@ -4,7 +4,7 @@ const T=s=>'<div class="trythis"><b>Try this</b>'+s+'</div>';
 const HELP=[
 {id:'what',title:'What Switchboard is',html:
 '<p>Switchboard is a chat app on this Mac. You type a question (or talk), and an AI <b>model</b> writes a reply. A model is the “brain” that writes those replies. Each model is a file on this Mac, and it runs here — not in a faraway data center.</p>'+
-'<p>Your chats stay on this Mac. Nothing goes to the internet during ordinary chat.</p>'+
+'<p>Your chats stay on this Mac. Nothing goes to the internet during ordinary chat.</p><p>Switchboard always knows today's date, the day of the week, and the local time from this Mac — including in Talk mode and when Search the web is on. Models use that clock for questions about today, tomorrow, or this week.</p>'+
 '<p>The one regular exception is the web. If you turn on <b>Search the web</b>, or if you ask about the news or to look something up, the words of that question go to DuckDuckGo (a search site) so Switchboard can read results. You will see those pages listed as <b>Sources</b>. No account is needed, and Switchboard only reads pages — it never changes a website.</p>'+
 T('Open Switchboard and look at the left side. Your saved chats are at the top, and the list of models is underneath.')},
 {id:'auto',title:'Auto, or pick a model yourself',html:
@@ -71,7 +71,7 @@ T('After any reply, click Read aloud. Then open Settings, try a different voice 
 T('Click Talk, say a short question, then pause. Wait for the spoken answer. If it cuts you off, turn on Patient in Settings and try again. Say “stop” when you are done.')},
 {id:'web',title:'Search the web, and Sources',html:
 '<p>Turn on <b>Search the web</b> at the top of the window when you want a model to look something up before it answers. You can also just ask Auto about the news, the weather, “this week,” or “look up…,” or paste a link — Auto will send that chat to Raptor and use the web.</p>'+
-'<p>The words of the question go to DuckDuckGo. Switchboard may then read a page to get the details. It only reads; it never changes a website, and you will not see an Approve card for this.</p>'+
+'<p>The words of the question go to DuckDuckGo. Switchboard may then read a page to get the details. It only reads; it never changes a website, and you will not see an Approve card for this. When the question is about today or this week, the model uses this Mac’s clock, not an old date from a page.</p>'+
 '<p>The reply lists <b>Sources</b> — the pages it used. Click a source to open it in your browser.</p>'+
 '<p>This is the main time something leaves your Mac. Ordinary chat without a web lookup stays here.</p>'+
 T('Click New chat, turn on Search the web, and ask “What’s the weather in Brooklyn today?” The reply should list Sources you can click.')},

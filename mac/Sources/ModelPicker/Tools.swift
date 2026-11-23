@@ -147,13 +147,20 @@ enum AgentTools {
         let multi = end.timeIntervalSince(start) > 86400 * 1.5
         let df = DateFormatter(); df.dateStyle = .none; df.timeStyle = .short
         let dd = DateFormatter(); dd.dateFormat = "EEE MMM d"
+        let todayFmt = DateFormatter(); todayFmt.dateFormat = "EEEE, MMMM d, yyyy"
+        let todayBit = "Today is " + todayFmt.string(from: now) + ". "
+        var rangeBit = label + " (" + dd.string(from: start) + ")"
+        if r == "this_week" || r == "week" {
+            let last = cal.date(byAdding: .day, value: -1, to: end) ?? start
+            rangeBit = "Events from " + dd.string(from: start) + " through " + dd.string(from: last)
+        }
         var lines: [String] = []; var seen = Set<String>()
         for e in events {
             let key = "\(e.eventIdentifier ?? "")|\(e.startDate.timeIntervalSince1970)"; if !seen.insert(key).inserted { continue }
             let when = e.isAllDay ? (multi ? dd.string(from: e.startDate) + " all day" : "All day") : (multi ? dd.string(from: e.startDate) + " " : "") + df.string(from: e.startDate) + "–" + df.string(from: e.endDate)
             lines.append(when + " — " + (e.title ?? "(No title)") + (e.calendar != nil ? " (" + e.calendar.title + ")" : ""))
         }
-        return label + " (" + dd.string(from: start) + "):\n" + (lines.isEmpty ? "No events." : lines.joined(separator: "\n"))
+        return todayBit + rangeBit + ":\n" + (lines.isEmpty ? "No events." : lines.joined(separator: "\n"))
     }
 
     /// Runs a changing tool AFTER the user pressed Approve.

@@ -63,9 +63,10 @@ extension CalendarTools {
             return "Tomorrow, \(start.formatted(date: .complete, time: .omitted))"
         case .thisWeek:
             let last = Calendar.current.date(byAdding: .day, value: -1, to: end) ?? start
+            let today = Date().formatted(date: .complete, time: .omitted)
             let left = start.formatted(date: .abbreviated, time: .omitted)
             let right = last.formatted(date: .abbreviated, time: .omitted)
-            return "This week, \(left) – \(right)"
+            return "Today is \(today). Events from \(left) through \(right)"
         }
     }
 
