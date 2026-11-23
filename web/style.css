@@ -410,3 +410,12 @@ body.mini #helpBtn{display:none}
 .nheadbtns{display:flex;align-items:center;gap:8px;flex:none}
 #nNew{padding:8px 14px;border-radius:999px;font-size:14.5px;background:var(--mint);color:#3A3F5C}
 #mother{background:var(--card)}
+
+/* Actions under a created-file reply (Undo / Open in Finder / Edit) */
+.actrow{margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.actrow button{padding:4px 12px;font-size:12.5px;border-radius:10px;cursor:pointer}
+.madeedit{margin-top:10px;padding-top:8px;border-top:1.5px solid var(--soft)}
+.madeedit textarea{width:100%;min-height:140px;box-sizing:border-box;border:2px solid var(--line);border-radius:10px;padding:8px;font:15px var(--font);background:var(--bg);color:var(--ink);resize:vertical}
+.madeedit .madebtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.madeedit .madebtns button{padding:4px 12px;font-size:12.5px;border-radius:10px}
+.madeedit .madestat{color:var(--muted);font-size:12.5px;font-weight:600}

@@ -323,7 +323,7 @@ function addMsg(cls,text,via,mo){const c=$('chat');if(c.querySelector('.empty'))
  if(cls==='assistant')text=htmlReply(text);
  if(cls==='assistant'&&/```/.test(text||''))richText(d,text,mo);else if(cls==='assistant')mdInto(d,text);else d.textContent=text;
  if(mo&&mo.atts&&mo.atts.length){const r=document.createElement('div');r.className='attrow';mo.atts.forEach(a=>{const c=document.createElement('span');c.className='chip';c.innerHTML=IC(a.kind==='image'?'img':'doc',14);c.append(' '+a.name);r.appendChild(c)});d.appendChild(r)}
- if(mo&&mo.made&&mo.made.length)mo.made.forEach(x=>d.appendChild(madeRow(x)));else if(mo&&mo.webFiles)mo.webFiles.forEach(p=>d.appendChild(playRow(p)));tagVia(d,via);
+ if(mo&&mo.made&&mo.made.length)mo.made.forEach(x=>d.appendChild(actionRow(x)));else if(mo&&mo.webFiles)mo.webFiles.forEach(p=>d.appendChild(playRow(p)));tagVia(d,via);
  if(cls==='assistant'&&isL3(mo))l3Attach(d,mo,false); // Nov 1: Fix it on 3D results from history
  if(cls==='user'||cls==='assistant'){let ts=mo&&mo.ts;if(!ts&&!S.hist){ts=Date.now();if(mo)mo.ts=ts}if(text||mo)decorate(d,ts,mo&&typeof mo.content==='string'?mo.content:text)}
  c.appendChild(d);c.scrollTop=c.scrollHeight;return d}
@@ -430,7 +430,7 @@ const UNDO_RX=/^\s*(please\s+)?undo(\s+(that|it|the\s+last(\s+(action|change|mov
 async function localCommand(text){
  if(!S.chat)newChat();const ch=S.chat;
  const show=(reply,files)=>{ch.messages.push({role:'user',content:text});if(ch.messages.length===1)ch.title=text.slice(0,40);addMsg('user',text);
-  const d=addMsg('assistant',reply,'Instant command (no model)');(files||[]).forEach(f=>{d.appendChild(madeRow({path:f,kind:'file'}))});
+  const d=addMsg('assistant',reply,'Instant command (no model)');(files||[]).forEach(f=>{d.appendChild(actionRow({path:f,kind:'file'}))});
   ch.messages.push({role:'assistant',content:reply,via:'Instant command (no model)',ts:Date.now()});saveChat(ch);return reply};
  if(UNDO_RX.test(text)){const r=await act('undoLast','');return show(r.text)}
  const pm=text.match(/^\s*(?:please\s+)?open\s+(?:the\s+(?:file|folder|document)\s+)?["'“]?([~\/][^"'”]*?)["'”]?\s*[.!]?\s*$/i);
@@ -591,10 +591,13 @@ function sysPrompt(){return 'You are a friendly, helpful assistant in Switchboar
  +'move_items and rename_item only prepare a preview. Nothing changes until the user approves. Never say a file was changed before the tool result says it moved. You can never permanently delete files; trash_items only moves to the Trash after the user approves. Use open_item to open a file or app, reminders to list open reminders, add_reminder to add a new Apple reminder (needs approval), ask_photo_reader for questions about an image, and create_calendar_event (needs approval) to add an event. For schedule questions use list_calendar_events (read-only). If the result says PERMISSION_PENDING or PERMISSION_DENIED, tell the user plainly what to do.\nYOU CAN WRITE FILES. When the user asks you to write, type, create, save or change something in a file or document, DO IT with a tool: create_file for a new text, Markdown or Word file; create_pdf for a new PDF from text or simple markdown, such as a list, letter or summary (the user approves first); create_slideshow for a new PowerPoint slideshow (.pptx, opens in Keynote) with a title and bullet slides (the user approves first); create_spreadsheet for a new Excel spreadsheet (.xlsx, opens in Numbers) with headers, rows and totals or formulas (the user approves first); edit_file to change an existing file (the user approves first, Undo is available); pages_new_document to open a new Pages document and type text into it. Never answer with instructions for the user to do it themselves, and never just open an app and stop. Only say it is done after the tool result says DONE.\nWEB PAGES AND GAMES: when asked for a web page, browser game or web app, write ONE complete .html file (HTML, CSS and JavaScript together; every function you call must exist) with create_file in Documents/Switchboard Creations/, then call open_item on it: that opens it in the web browser so it runs, and the app shows the user a Play button. To fix a bug, use edit_file with mode replace on the exact broken lines; never paste the whole file back with overwrite. If the user says a page shows code instead of running, read the file with read_file_text to check it before answering.'}
 function describe(n,a){const p=x=>(x||'').toString();
  return {list_folder:'Looking in '+p(a.path)+'…',search_files:'Searching for “'+p(a.query)+'”…',list_files_by_date:'Finding files in '+p(a.folder||'Desktop')+' from the last '+(a.days_back??7)+' day(s)…',file_info:'Checking '+p(a.path)+'…',read_file_text:'Reading '+p(a.path)+'…',list_calendar_events:'Checking your calendar for '+p(a.range||((a.start_date||'')+' '+(a.end_date||'')).trim()||'today')+'…',copy_items:'Preparing to copy '+(Array.isArray(a.paths)?a.paths.length:1)+' item(s) to '+p(a.destination_folder)+'…',create_folder:'Preparing a new folder '+p(a.path)+'…',trash_items:'Preparing to move '+(Array.isArray(a.paths)?a.paths.length:1)+' item(s) to the Trash…',open_item:'Opening '+p(a.target)+'…',reminders:'Checking your reminders…',create_calendar_event:'Preparing to add “'+p(a.title)+'” to your calendar…',ask_photo_reader:'Asking Photo Reader about '+p(a.path)+'…',move_items:'Preparing to move '+(Array.isArray(a.paths)?a.paths.length:1)+' item(s) to '+p(a.destination_folder)+'…',rename_item:'Preparing to rename '+p(a.path)+'…',create_file:'Creating '+p(a.path)+'…',edit_file:'Preparing to edit '+p(a.path)+' ('+p(a.mode||'append')+')…',create_spreadsheet:'Preparing a spreadsheet '+p(a.path||a.title||'')+'…',create_pdf:'Preparing a PDF '+p(a.path||a.title||'')+'…',create_slideshow:'Preparing a slideshow '+p(a.path||a.title||'')+'…',add_reminder:'Preparing a reminder “'+p(a.title||'')+'”…',pages_new_document:'Opening a new Pages document and typing “'+p(a.text).slice(0,60)+'”…',web_search:'Searching the web for “'+p(a.query)+'”'+(a.recent?' (past '+p(a.recent)+')':'')+'…',read_web_page:'Reading the web page '+p(a.url).slice(0,90)+'…'}[n]||'Using '+n+'…'}
-function addStep(st){const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';const d=document.createElement('div');d.className='step '+(st.status||'')+(st.auto?' auto':'');
+function addStep(st){const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';
+ const created=(st.status&&st.status!=='denied')?madeOf([st]):[];
+ // Finished create/edit steps used to draw a green "created item" box that duplicated the answer. Hide those; actions live under the reply.
+ if(created.length&&st.status==='done'){const d=document.createElement('div');d.className='step-hidden';d.hidden=true;c.appendChild(d);return d}
+ const d=document.createElement('div');d.className='step '+(st.status||'')+(st.auto?' auto':'');
  const R=st.result?String(st.result):'';d.innerHTML=(st.auto?'<span class="autotag">'+IC('shield',13,2.4)+'Auto-approved:</span> ':'<span class="stool">'+IC('tool',15)+'</span> ')+esc(st.auto?st.text.replace(/ approved \(auto\)$/,''):st.text)+(st.auto&&st.ts?'<span class="stime">'+esc(fmtMsgTime(st.ts))+'</span>':'')+(R?(R.length>600?'<details class="res"><summary>'+esc(R.slice(0,600))+'… (show all '+R.length.toLocaleString()+' characters)</summary>'+esc(R)+'</details>':'<div class="res">'+esc(R)+'</div>'):'');
- if(st.status!=='denied'){const items=madeOf([st]);if(items.length)items.forEach(x=>d.appendChild(madeRow(x)))}
- if(st.undoId&&!st.undone){const b=document.createElement('button');b.textContent='Undo';b.className='undo';b.onclick=async()=>{b.disabled=true;const r=await act('undoLast','');if(r.ok)st.undone=true;d.querySelector('.res').textContent+='\n'+r.text;if(r.ok)b.remove();else b.disabled=false;if(S.chat)saveChat(S.chat)};d.appendChild(b)}
+ if(st.undoId&&!st.undone){const b=document.createElement('button');b.textContent='Undo';b.className='undo';b.onclick=async()=>{b.disabled=true;const r=await act('undoLast','');if(r.ok)st.undone=true;const resEl=d.querySelector('.res');if(resEl)resEl.textContent+='\n'+r.text;if(r.ok)b.remove();else b.disabled=false;if(S.chat)saveChat(S.chat)};d.appendChild(b)}
  c.appendChild(d);c.scrollTop=c.scrollHeight;return d}
 function parseTextCalls(content){ // small models sometimes print the call as JSON text
  try{const t=content.trim();const o=JSON.parse(t.replace(/^```(json)?|```$/g,'').trim());const arr=Array.isArray(o)?o:o.tool_calls||[o];
@@ -865,9 +868,35 @@ function madeOf(msgs){const out=[];const seen=new Set();
   if(m.tool==='pages_new_document'&&!path){const sm=res.match(/Saved it to (.+)\.?$/);if(sm)path=sm[1]}
   if(['create_file','edit_file','pages_new_document','open_item','create_spreadsheet','create_pdf','add_reminder','create_slideshow'].includes(m.tool)||path){
    const rec={path,kind:m.tool==='add_reminder'?'reminder':/\.html?$/i.test(path)?'html':/\.(xlsx|csv|tsv)$/i.test(path)||m.tool==='create_spreadsheet'?'sheet':/\.(pptx|ppt)$/i.test(path)||m.tool==='create_slideshow'?'slides':(m.tool==='pages_new_document'?'pages':'file'),text:m.tool==='add_reminder'?(a.title||a.text||res||txt): (a.content||a.text||'')};
+   rec.undoId=m.undoId;rec.undone=!!m.undone;
    const key=(rec.path||'')+'|'+(rec.text||'').slice(0,40);
    if(!seen.has(key)&&(rec.path||rec.text)){seen.add(key);out.push(rec)}}
  });return out}
+function actionRow(item){const path=item.path||'';const r=document.createElement('div');r.className='actrow';
+ if(item.undoId&&!item.undone){const b=document.createElement('button');b.type='button';b.textContent='Undo';b.className='undo';
+  b.onclick=async()=>{b.disabled=true;const res=await act('undoLast','');if(res&&res.ok){item.undone=true;const note=document.createElement('span');note.className='mpath';note.textContent=' '+(res.text||'Undone.');b.replaceWith(note);if(S.chat){const st=(S.chat.messages||[]).find(m=>m.undoId===item.undoId);if(st)st.undone=true;saveChat(S.chat)}}else b.disabled=false};r.appendChild(b)}
+ if(item.kind==='html'&&path){const b=document.createElement('button');b.type='button';b.className='playbtn';b.textContent='▶ Play / Open in browser';
+  b.onclick=async()=>{const o=await act('openInBrowser','',{path});status(o.ok?'Opened in '+o.browser+'.':'Could not find '+path+'.');setTimeout(()=>status(''),4000)};r.appendChild(b)}
+ if(item.kind==='reminder'){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Reminders';f.onclick=()=>act('openReminders','',{});r.appendChild(f)}
+ else if(path){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Finder';
+  f.onclick=async()=>{const o=await act('openInBrowser','',{path,dry:1});act('revealPath','',{path:(o&&o.path)||path})};r.appendChild(f)}
+ if(item.kind!=='reminder'){const e=document.createElement('button');e.type='button';e.className='oedit';e.textContent='Edit';
+  e.onclick=ev=>{ev.preventDefault();openMadeEdit(item,r)};r.appendChild(e)}
+ return r}
+async function openMadeEdit(item,row){const host=row&&(row.closest('.msg')||row.parentNode);if(!host)return;
+ const old=host.querySelector('.madeedit');if(old){old.remove();return}
+ const box=document.createElement('div');box.className='madeedit';const path=item.path||'';
+ let text=item.text||'',editable=!!path,err='',rows=null;
+ if(path){const r=await act('readLocal','',{path});if(r&&r.ok){text=r.text||'';editable=!!r.editable;if(r.kind==='sheet'||Array.isArray(r.rows)){rows=r.rows||[];editable=false}if(r.kind==='slides')editable=false}else if(!text)err=(r&&r.error)||'Could not read that file.'}
+ const table=rows?sheetTable(rows):'';
+ box.innerHTML=(err?'<div class="madestat">'+esc(err)+'</div>':(table||'<textarea aria-label="File text"></textarea>'))+'<div class="madebtns">'+(editable&&path&&!rows?'<button type="button" class="madeSave">Save</button>':'')+'<button type="button" class="madeClose">Done</button><span class="madestat"></span></div>';
+ if(table){const hold=document.createElement('textarea');hold.hidden=true;hold.value=text;box.appendChild(hold)}
+ row.insertAdjacentElement('afterend',box);
+ const ta=box.querySelector('textarea');if(ta&&!rows){ta.value=text;ta.focus()}
+ const st=()=>box.querySelector('.madestat');
+ const save=box.querySelector('.madeSave');if(save)save.onclick=async()=>{const w=await act('writeLocal','',{path,text:ta.value});if(st())st().textContent=(w&&w.ok)?'Saved.':((w&&w.error)||'Could not save.');if(w&&w.ok)item.text=ta.value};
+ box.querySelector('.madeClose').onclick=()=>box.remove();
+ $('chat').scrollTop=$('chat').scrollHeight;return box}
 function madeOpenNote(){const t=document.querySelector('#chat .madecard textarea');const card=document.querySelector('#chat .madecard');
  if(!card||!t)return '';const p=card.dataset.path||'';const body=String(t.value||'').slice(0,8000);
  return ' The user has this file open in chat'+(p?' ('+p+')':'')+' and may have edited it. Use the current text below if they ask to change or continue it:\n'+body}
@@ -1855,4 +1884,59 @@ const _stM12=window.__selftest;window.__selftest=async(m,e,x)=>{
  // and is tested after those apps have been opened once.
  out.skippedLiveIWork=true;
  out.ok=out.pptxOk&&out.pptxToolOk&&!!out.permKey&&!!out.permNumbers;
+ return JSON.stringify(out,null,1)};
+const _stM14M=window.__selftest;window.__selftest=async(m,e,x)=>{
+ if(m!=='m14made')return _stM14M(m,e,x);
+ await boot;
+ const out={rows:{}};const dir=(x||'').trim();
+ if(!dir){out.ok=false;out.error='m14made needs a scratch folder';return JSON.stringify(out,null,1)}
+ const kinds=[
+  ['list','create_file',{path:dir+'/M14-list.txt',content:'- turkey\n- potatoes\n- pie'}],
+  ['sheet','create_spreadsheet',{path:dir+'/M14-sheet.xlsx',title:'Guests',headers:['Name','Qty'],rows:[['Turkeys','1']]}],
+  ['pdf','create_pdf',{path:dir+'/M14-list.pdf',title:'Packing',body:'- coats\n- boots'}],
+  ['slides','create_slideshow',{path:dir+'/M14-deck.pptx',title:'Dinner',slides:['Menu\n- turkey\n- pie']}]
+ ];
+ const trashLater=[];
+ const checkRow=(name,d,expect)=>{
+  const row=d.querySelector('.actrow');
+  const btns=[...((row&&row.querySelectorAll('button'))||[])].map(b=>(b.textContent||'').trim());
+  const visStep=[...document.querySelectorAll('#chat .step:not([hidden])')].filter(s=>s.offsetParent!==null&&/M14|Preparing a|Creating /.test(s.textContent||''));
+  const rec={buttons:btns,hasOpenInChat:!!d.querySelector('.ochat')||btns.includes('Open in chat'),hasFinder:btns.includes('Open in Finder'),hasReminders:btns.includes('Open in Reminders'),hasEdit:btns.includes('Edit'),hasUndo:btns.includes('Undo'),visibleGreenCreate:visStep.length>0,hasActrow:!!row};
+  rec.ok=!rec.hasOpenInChat&&rec.hasActrow&&rec.hasEdit===expect.edit&&rec.hasFinder===expect.finder&&rec.hasReminders===expect.reminders&&rec.hasUndo===expect.undo&&!rec.visibleGreenCreate;
+  out.rows[name]=rec;return rec};
+
+ newChat();
+ for(const [name,tool,args] of kinds){
+  const plan=await act('toolRun','',{name:tool,args:JSON.stringify(args)});
+  let ap=plan;
+  if(plan&&plan.pending&&plan.pendingId)ap=await act('toolApply','',{pendingId:plan.pendingId});
+  if(args.path)trashLater.push(args.path);
+  const st={role:'step',tool,args,text:'Creating…',status:'done',result:(ap&&ap.text)||'',ts:Date.now(),undoId:ap&&ap.undoId};
+  const hidden=addStep(st);
+  const items=madeOf([st]);
+  const mo={role:'assistant',content:name==='list'?'Here is the list:\n- turkey\n- potatoes\n- pie':'Created it.',made:items,ts:Date.now()};
+  const d=addMsg('assistant',mo.content,'test',mo);
+  const rec=checkRow(name,d,{edit:true,finder:true,reminders:false,undo:!!st.undoId});
+  rec.hiddenStep=!!(hidden&&hidden.hidden);
+  rec.itemKinds=(items||[]).map(i=>i.kind);
+  if(name==='list'){
+   const edit=d.querySelector('.oedit, .actrow button');
+   const btn=[...d.querySelectorAll('.actrow button')].find(b=>b.textContent==='Edit');
+   if(btn){btn.click();await sleep(400);const box=d.querySelector('.madeedit');rec.editOpened=!!box;
+    const ta=box&&box.querySelector('textarea');if(ta){ta.value=ta.value+'\n- gravy';const sv=box.querySelector('.madeSave');if(sv){sv.click();await sleep(300)}
+     rec.stat=(box.querySelector('.madestat')&&box.querySelector('.madestat').textContent)||'';rec.saved=/Saved/.test(rec.stat);
+     const reread=await act('readLocal','',{path:args.path});rec.reread=(reread&&reread.text)||'';rec.fileHasGravy=/gravy/i.test(rec.reread);}}
+  }
+ }
+ // reminder
+ const rplan=await act('toolRun','',{name:'add_reminder',args:JSON.stringify({title:'Switchboard scratch M14 reminder'})});
+ let rap=rplan;if(rplan&&rplan.pending&&rplan.pendingId)rap=await act('toolApply','',{pendingId:rplan.pendingId});
+ out.remindPlan=rplan;out.remindAp=rap;out.remindApplied=!!(rap&&(rap.ok||/DONE/.test(String(rap.text||''))));
+ const rst={role:'step',tool:'add_reminder',args:{title:'Switchboard scratch M14 reminder'},text:'Preparing a reminder…',status:'done',result:(rap&&rap.text)||'',ts:Date.now(),undoId:rap&&rap.undoId};
+ addStep(rst);
+ const rd=addMsg('assistant','I added that reminder.','test',{role:'assistant',content:'I added that reminder.',made:madeOf([rst]),ts:Date.now()});
+ out.rows.reminder=checkRow('reminder',rd,{edit:false,finder:false,reminders:true,undo:!!rst.undoId});
+ if(rap&&rap.undoId){const u=await act('undoLast','');out.remindUndone=!!(u&&u.ok)}
+ out.ok=kinds.every(([n])=>out.rows[n]&&out.rows[n].ok)&&out.rows.reminder&&out.rows.reminder.ok&&out.rows.list.editOpened&&out.rows.list.fileHasGravy&&out.rows.list.saved;
+ out.paths=trashLater;
  return JSON.stringify(out,null,1)};

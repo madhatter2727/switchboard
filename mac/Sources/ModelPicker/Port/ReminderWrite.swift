@@ -130,7 +130,7 @@ enum ReminderWrite {
         } else {
             when = ""
         }
-        action.resultText = "DONE: added “\(title)” to the “\(calendar.title)” list\(when). Tell the user it is done. They have an Open in chat button and an Open in Reminders button. They can say \"undo\" to remove this reminder."
+        action.resultText = "DONE: added “\(title)” to the “\(calendar.title)” list\(when). Tell the user it is done. They have Undo and Open in Reminders under the reply. They can say \"undo\" to remove this reminder."
         return action
     }
 

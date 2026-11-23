@@ -65,7 +65,7 @@ enum FileWrite {
             _ = Creations.openInBrowser(p)
             return ["text": "DONE: created \(AgentTools.short(p)) (\(content.count) characters) and opened it in \(Creations.browserName()) so it runs. The user also has a Play button. Tell them it is done and where it is.", "undoId": uid?.uuidString ?? "", "files": [p]]
         }
-        return ["text": "DONE: created \(AgentTools.short(p)) (\(content.count) characters). Tell the user it is done and where it is. They have an Open in chat button (to read or edit it here) and an Open in Finder button. They can say \"undo\" to move it to the Trash.", "undoId": uid?.uuidString ?? "", "files": [p]]
+        return ["text": "DONE: created \(AgentTools.short(p)) (\(content.count) characters). Tell the user it is done and where it is. They have Undo, Open in Finder, and Edit under the reply. They can say \"undo\" to move it to the Trash.", "undoId": uid?.uuidString ?? "", "files": [p]]
     }
 
     /// Plan an edit. Nothing is written until the user approves.

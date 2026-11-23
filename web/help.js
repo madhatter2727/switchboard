@@ -99,11 +99,11 @@ T('Click the paperclip, attach a PDF from your Desktop, and ask “What is this 
 '<p>You will usually see an <b>Approve</b> / <b>Deny</b> card first, with a short preview of the plan. Read it, then choose. <b>Auto approve</b> (at the top of the window) lets edits go through without asking. Moving something to the Trash still asks every time.</p>'+
 '<p>If you give only a name, like “Grocery list,” the new file is saved on your Desktop. Switchboard will not overwrite a file that already exists.</p>'+
 T('In a New chat with Auto, type “Make a PDF packing list for a weekend trip and put it on my Desktop.” Read the Approve card, then click Approve or Deny.')},
-{id:'openundo',title:'Open in chat, Open in Finder, and Undo',html:
-'<p>When Switchboard creates a file, the reply shows <b>Open in chat</b> and <b>Open in Finder</b>. Open in chat shows the content right in the chat, where you can read it (and, for a list or note, edit and save). Open in Finder highlights the file in a folder window.</p>'+
-'<p>A reminder is not a file, so you get <b>Open in Reminders</b> instead of Open in Finder.</p>'+
-'<p>To undo the last change, type <b>undo</b> in the chat, choose <b>Edit → Undo Last Action</b>, or use Undo in the Switchboard menu-bar icon. A file that was just created is moved to the Trash (it is not gone forever). A reminder you just added is removed.</p>'+
-T('After you Approve a test file, click Open in Finder to see it, then type “undo” in the chat (or choose Edit → Undo Last Action) to put it in the Trash.')},
+{id:'openundo',title:'Undo, Open in Finder, and Edit',html:
+'<p>When Switchboard creates something, the reply is the answer itself (for example, the list). Under that answer is a small row of buttons: <b>Undo</b>, <b>Open in Finder</b> (for files), and <b>Edit</b>. Edit opens the content right under the reply so you can change it and save. There is no second “created item” box.</p>'+
+'<p>A reminder is not a file, so you get <b>Open in Reminders</b> instead of Open in Finder, and there is no Edit button for a reminder.</p>'+
+'<p>You can also type <b>undo</b> in the chat, choose <b>Edit → Undo Last Action</b>, or use Undo in the Switchboard menu-bar icon. A file that was just created is moved to the Trash (it is not gone forever). A reminder you just added is removed.</p>'+
+T('After you Approve a test file, click Edit to change a line and Save, or click Open in Finder to see the file. Type “undo” (or press Undo under the reply) to put it in the Trash.')},
 {id:'safefolders',title:'Safe folders',html:
 '<p>Switchboard can only work with files in your <b>home folder</b> — the folder that belongs to you, including Desktop, Documents, Downloads, and the other folders inside it.</p>'+
 '<p>It will refuse the Library folder, hidden files, system files, and anything outside your home folder. It will also refuse to put your whole home folder in the Trash.</p>'+
