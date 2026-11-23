@@ -7,7 +7,27 @@ import WebKit
 /// en-US model already installed; nothing is downloaded or sent to the cloud). The page decides when the
 /// user has finished (a short pause with no new words) and calls talkStop to get the final text.
 /// Test hook: talkStart with "file" feeds a 48 kHz mono audio file through the exact same feed() path in
-/// real time (then 2 s of silence), instead of the microphone.
+/// real time (then enough trailing silence for the current pause setting), instead of the microphone.
+
+/// Append one JSON line to ~/Library/Logs/Switchboard-talk.log (Talk mode debug, Nov 23).
+enum TalkLog {
+    static let path = NSHomeDirectory() + "/Library/Logs/Switchboard-talk.log"
+    private static let lock = NSLock()
+    static func line(_ obj: [String: Any]) {
+        lock.lock(); defer { lock.unlock() }
+        var o = obj
+        if o["ts"] == nil {
+            let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            o["ts"] = f.string(from: Date())
+        }
+        let data = (try? JSONSerialization.data(withJSONObject: o, options: [])) ?? Data()
+        let s = (String(data: data, encoding: .utf8) ?? "{}") + "\n"
+        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(s.utf8)); try? h.close() }
+        else { try? s.write(toFile: path, atomically: true, encoding: .utf8) }
+    }
+}
+
 final class Talk: @unchecked Sendable {
     static let shared = Talk()
     private let lock = NSLock()
@@ -39,43 +59,74 @@ final class Talk: @unchecked Sendable {
         let mine: Int = lock.withLock { session += 1; return session }
         return Self.wait { () -> [String: Any] in
             let lt = LiveTranscriber()
-            // Pause detector: once there has been voice, `pause` seconds of quiet (default 2 s; Patient 3.5 s)
-            // tells the page the turn is over, even when the recognizer hasn't shown any words yet.
+            // Nov 23: Switchboard's own silence timer (on the page) is the only end-of-turn signal.
+            // Voice energy and new words reset that timer. Apple's isFinal / endpointing must not end the turn.
             let pauseSec = min(6.0, max(1.0, pause ?? 2.0))
-            let vad = VAD(pause: pauseSec)
-            lt.levelHook = { rms, secs in if vad.step(rms: rms, secs: secs) { Talk.push(["session": mine, "endOfSpeech": true]) } }
+            final class VoiceStamp: @unchecked Sendable { var t: TimeInterval = 0 }
+            let voiceAt = VoiceStamp()
+            lt.levelHook = { rms, secs in
+                if rms > 0.01 {
+                    let now = Date().timeIntervalSince1970
+                    if now - voiceAt.t >= 0.15 {
+                        voiceAt.t = now
+                        Talk.push(["session": mine, "voiced": true, "rms": Double(rms)])
+                    }
+                }
+            }
             do {
-                try await lt.start(onText: { t in Talk.push(["session": mine, "text": t, "listening": true]) }, useMic: file == nil)
+                try await lt.start(onText: { text in Talk.push(["session": mine, "text": text, "listening": true]) }, useMic: file == nil)
             } catch {
                 SpeechInput.log("talk: start failed \(error)")
+                TalkLog.line(["event": "start-failed", "session": mine, "error": "\(error)"])
                 return ["ok": false, "error": "Listening didn't start (\(error.localizedDescription))."]
             }
             self.lock.withLock { self.live = lt }
-            SpeechInput.log("talk: listening session \(mine)" + (file != nil ? " (test file)" : ""))
-            if let f = file { self.lock.withLock { self.feeder = Task.detached { await Self.feedFile(lt, f) } } }
+            SpeechInput.log("talk: listening session \(mine) pause=\(pauseSec)" + (file != nil ? " (test file)" : ""))
+            TalkLog.line(["event": "listen-start", "session": mine, "pauseSec": pauseSec, "source": file == nil ? "mic" : "file", "file": file ?? ""])
+            if let f = file { self.lock.withLock { self.feeder = Task.detached { await Self.feedFile(lt, f, trailing: pauseSec + 1.5) } } }
             Talk.push(["session": mine, "text": "", "listening": true])
-            return ["ok": true, "session": mine, "source": file == nil ? "mic" : "file"]
+            return ["ok": true, "session": mine, "source": file == nil ? "mic" : "file", "pause": pauseSec]
         }
     }
 
     @available(macOS 26.0, *)
-    static func feedFile(_ lt: LiveTranscriber, _ path: String) async {
+    static func feedFile(_ lt: LiveTranscriber, _ path: String, trailing: Double = 3.5) async {
         do {
             let file = try AVAudioFile(forReading: URL(fileURLWithPath: path))
             let f48 = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!
+            TalkLog.line(["event": "feed-file", "path": path, "seconds": Double(file.length) / file.processingFormat.sampleRate, "trailing": trailing])
             while file.framePosition < file.length, !Task.isCancelled {
-                guard let b = AVAudioPCMBuffer(pcmFormat: f48, frameCapacity: 4096) else { break }
+                guard let b = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4096) else { break }
                 try file.read(into: b, frameCount: 4096)
                 if b.frameLength == 0 { break }
-                lt.feed(b)
-                try await Task.sleep(nanoseconds: UInt64(Double(b.frameLength) / 48000 * 1e9))
+                lt.feed(Self.resample48(b, target: f48) ?? b)
+                try await Task.sleep(nanoseconds: UInt64(Double(b.frameLength) / file.processingFormat.sampleRate * 1e9))
             }
-            for _ in 0..<30 where !Task.isCancelled {   // ~2.5 s of a quiet room, enough for the 2 s pause
-                guard let b = AVAudioPCMBuffer(pcmFormat: f48, frameCapacity: 4096) else { break }
-                b.frameLength = 4096; lt.feed(b)
-                try await Task.sleep(nanoseconds: UInt64(4096.0 / 48000 * 1e9))
+            let quietFrames = Int(max(3.0, trailing) * 48000)
+            var left = quietFrames
+            while left > 0, !Task.isCancelled {
+                let n = min(4096, left)
+                guard let b = AVAudioPCMBuffer(pcmFormat: f48, frameCapacity: AVAudioFrameCount(n)) else { break }
+                b.frameLength = AVAudioFrameCount(n); lt.feed(b)
+                try await Task.sleep(nanoseconds: UInt64(Double(n) / 48000 * 1e9))
+                left -= n
             }
-        } catch { SpeechInput.log("talk: test file error \(error)") }
+        } catch { SpeechInput.log("talk: test file error \(error)"); TalkLog.line(["event": "feed-file-error", "path": path, "error": "\(error)"]) }
+    }
+
+    /// Convert a buffer to 48 kHz mono Float32 when the test file's format differs.
+    static func resample48(_ buf: AVAudioPCMBuffer, target: AVAudioFormat) -> AVAudioPCMBuffer? {
+        if buf.format == target { return buf }
+        let ratio = target.sampleRate / buf.format.sampleRate
+        let frames = AVAudioFrameCount(Double(buf.frameLength) * ratio) + 64
+        guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: frames) else { return nil }
+        guard let conv = AVAudioConverter(from: buf.format, to: target) else { return nil }
+        var fed = false; var err: NSError?
+        conv.convert(to: out, error: &err) { _, status in
+            if fed { status.pointee = .noDataNow; return nil }
+            fed = true; status.pointee = .haveData; return buf
+        }
+        return err == nil && out.frameLength > 0 ? out : nil
     }
 
     /// Stop listening and return the final words.

@@ -95,7 +95,7 @@ final class LiveTranscriber: @unchecked Sendable {
                 for try await r in t.results {
                     guard let self else { return }
                     let piece = String(r.text.characters)
-                    if r.isFinal { self.finalText = Self.join(self.finalText, piece); self.volatile = ""; self.onText?(self.finalText) }
+                    if r.isFinal { self.finalText = Self.join(self.finalText, piece); self.volatile = ""; self.onText?(self.finalText); TalkLog.line(["event": "isFinal", "text": self.finalText]) }
                     else { self.volatile = piece; self.onText?(Self.join(self.finalText, piece)) }
                 }
             } catch { SpeechInput.log("analyzer results error: \(error)") }
@@ -104,6 +104,7 @@ final class LiveTranscriber: @unchecked Sendable {
             self.finalText = Self.join(self.finalText, self.volatile); self.volatile = ""
             self.restarts += 1
             SpeechInput.log("analyzer: recognizer ended on its own, restart #\(self.restarts)")
+            TalkLog.line(["event": "recognizer-restart", "n": self.restarts, "text": Self.join(self.finalText, self.volatile)])
             self.lock.withLock { self.cont = nil }
             guard self.restarts <= 50 else { SpeechInput.log("analyzer: too many restarts, giving up"); return }
             do { try await self.startSession() } catch { SpeechInput.log("analyzer: restart failed \(error)") }

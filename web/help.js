@@ -63,7 +63,8 @@ T('After any reply, click Read aloud. Then open Settings, try a different voice 
 {id:'talk',title:'Talk mode',html:
 '<p>The <b>Talk</b> button starts a hands-free spoken conversation: you talk, Switchboard listens, then it answers out loud with the Read aloud voice. It uses the Mac’s own speech recognizer, so nothing is sent to the internet. Talk mode does not use Typd.</p>'+
 '<p>A bar shows whether Switchboard is <b>Listening</b>, <b>Thinking</b>, or <b>Speaking</b>.</p>'+
-'<p>When you pause, Switchboard waits about <b>2 seconds</b> of quiet before it starts answering. If it jumps in too soon, open Settings → Talk mode and turn on <b>Patient</b>. That lengthens the wait to about <b>3.5 seconds</b>. The choice is remembered.</p>'+
+'<p>When you pause, Switchboard waits about <b>2 seconds</b> of quiet before it starts answering. The wait restarts if you say another word, or make a sound like “um.” If it jumps in too soon, open Settings → Talk mode and turn on <b>Patient</b>. That lengthens the wait to about <b>3.5 seconds</b>. The choice is remembered, including in a new chat.</p>'+
+'<p>Little fillers (“um,” “uh,” “er,” and “like” when it is just a filler) are taken out before the message is sent, and self-corrections like “a grocery list, no, a Thanksgiving list” become the corrected words. You will see those cleaned words as your message in the chat.</p>'+
 '<p>Say <b>“stop”</b>, or click <b>Stop talking</b>, to end Talk mode.</p>'+
 T('Click Talk, say a short question, then pause. Wait for the spoken answer. If it cuts you off, turn on Patient in Settings and try again. Say “stop” when you are done.')},
 {id:'web',title:'Search the web, and Sources',html:

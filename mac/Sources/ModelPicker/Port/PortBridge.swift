@@ -210,6 +210,12 @@ enum PortTools {
             return Talk.shared.start(file: file, pause: pause)
         case "talkStop": return Talk.shared.stop()
         case "talkVadProbe": return VAD.probe(pause: (d["pause"] as? NSNumber)?.doubleValue ?? 2.0)
+        case "talkLog":
+            var e = d
+            e.removeValue(forKey: "op"); e.removeValue(forKey: "engine")
+            if let inner = d["entry"] as? [String: Any] { TalkLog.line(inner) } else { TalkLog.line(e) }
+            return ["ok": true]
+
         case "typdToggle": return TypdCtl.handle(d)   // Nov 18: Notes record + chat mic use Typd
         case "readLocal": return LocalText.read(d["path"] as? String ?? "")
         case "writeLocal": return LocalText.write(path: d["path"] as? String ?? "", text: d["text"] as? String ?? "")

@@ -1574,34 +1574,85 @@ const _stM2=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='m2ask')re
 // send as a normal message (Auto routing, Agent mode and web all apply) -> read the reply aloud with Read aloud
 // (her voice and speed) -> listen again. The mic is off while thinking and speaking, so it never hears itself.
 // Tap Talk again or say "stop" to end. Test hook: S.talkFiles = [audio files] are fed instead of the mic.
-const TALK={on:false,state:'off',session:0,text:'',changed:0,timer:null,log:[],t0:0,silenceMs:2000};
+function cleanTalk(s){
+ let t=String(s||'').replace(/\s+/g,' ').trim();
+ if(!t)return '';
+ // Fillers: um, uh, er, ah, hmm, and "like" only as a filler (not "I like turkey").
+ t=t.replace(/(?:^|[,.\s])(?:um+|uh+|erm+|er+|ah+|huh|hmm+|mm+|mmm)\b[,.]?/gi,' ');
+ t=t.replace(/\blike,\s+/gi,'');
+ t=t.replace(/\b(and|or|but|for|to|with|of|a|an|the)\s+like\s+/gi,'$1 ');
+ t=t.replace(/\s+/g,' ').replace(/\s+([,.;!?])/g,'$1').replace(/\b(and|or|but)\s*,\s+/gi,'$1 ').trim();
+ // Self-corrections: "X, no, Y" / "X, I mean, Y" / "X, actually, Y".
+ const corr=/(.*?)(?:,\s*|\s+)(?:no|nope|I mean|actually)\s*,?\s+(.+)$/i;
+ const m=t.match(corr);
+ if(m){
+  const pre=m[1].trim(), post=m[2].trim();
+  const art=/^(a|an|the)\b/i.test(post);
+  const verb=/^(add|make|write|create|need|want|get|put|send|buy|call|tell|ask|remind)\b/i.test(post);
+  if(verb) t=post;
+  else if(art){
+   const kept=pre.replace(/\b(?:a|an|the)\s+[^,]+$/i,'').trim();
+   t=(kept?kept+' ':'')+post;
+  }else if(post.replace(/[.!?]+$/,'').trim().split(/\s+/).length<=4 && !/^(add|make|write|create|need|want|get|put|send|buy|call|tell|ask|remind|wait|stop|go|do|let|can|could|please|i)\b/i.test(post)){
+   const kept=pre.replace(/(?:(?:a|an|the)\s+)?(?:\S+\s+)?\S+$/i,'').trim();
+   const np=/\b(?:a|an|the)\s+\S+(?:\s+\S+)?$/i.test(pre)?('a '+post):post;
+   t=(kept?kept+' ':'')+np;
+  }else t=(pre?pre+' ':'')+post;
+  t=t.replace(/\s+/g,' ').trim();
+ }
+ t=t.replace(/^[,.\s]+/,'').replace(/\s+/g,' ').trim();
+ // Apple may put ? or . at a mid-sentence pause ("make me a? Thanksgiving").
+ t=t.replace(/\b(a|an|the)\s*[?.!]\s+/gi,'$1 ');
+ t=t.replace(/\b(to|for|of|or|and|but|my|me|you|about|with|from|into|this|that|your|our|by|in|on|at|as|if|when|while|until)\s*[?.!]\s+([A-Za-z])/gi,(m,a,b)=>a+' '+b.toLowerCase());
+ t=t.replace(/\s+/g,' ').trim();
+ if(!/[A-Za-z0-9]/.test(t)) return '';
+ if(t) t=t.charAt(0).toUpperCase()+t.slice(1);
+ return t;
+}
+window.cleanTalk=cleanTalk;
+const TALK={on:false,state:'off',session:0,text:'',changed:0,timer:null,log:[],t0:0,silenceMs:2000,heard:false,why:'',partials:[],gen:0,test:false};
 function talkApplyPause(){TALK.silenceMs=S.talkPatient?3500:2000;return TALK.silenceMs}
-S.talkPatient=false;talkApplyPause();
+if(typeof S.talkPatient!=='boolean'){S.talkPatient=false;talkApplyPause()}
 const TALK_STOP_RX=/^\s*(?:ok(?:ay)?[, ]+)?(?:stop|stop talking|stop talk mode|end talk(?: mode)?|that'?s all|goodbye|bye)\s*[.!]?\s*$/i;
+function talkLog(entry){try{act('talkLog','',{entry:Object.assign({session:TALK.session,ms:Math.round(performance.now()-(TALK.t0||performance.now()))},entry)})}catch{}}
+function talkBump(why){TALK.changed=performance.now();TALK.why=why;TALK.heard=true}
 function talkSet(st,extra){TALK.state=st;TALK.log.push({state:st,ms:Math.round(performance.now()-TALK.t0),...(extra||{})});
  const bar=$('talkBar'),b=$('talk');b.classList.toggle('on',st!=='off');b.title=st==='off'?'Talk: a hands-free spoken conversation':'Stop talking (or say “stop”)';
  bar.hidden=st==='off';bar.dataset.state=st;
  $('talkState').textContent={listening:'Listening…',thinking:'Thinking…',speaking:'Speaking…',starting:'Starting…'}[st]||'';
- $('talkHeard').textContent=st==='listening'?(TALK.text||'Go ahead, I’m listening. Say “stop” to end.'):st==='thinking'?'“'+TALK.last+'”':'';
+ $('talkHeard').textContent=st==='listening'?(TALK.text||'Go ahead, I’m listening. Say “stop” to end.'):st==='thinking'?'“'+(TALK.last||TALK.text||'')+'”':'';
  $('mic').disabled=st!=='off'}
 window.__talk=ev=>{if(!TALK.on||TALK.state!=='listening')return;if(ev.session&&ev.session!==TALK.session)return;
- if(ev.endOfSpeech){if(!TALK.text)talkHeard();return} // a pause after speech with no words shown yet: finish and get them
- const t=String(ev.text||'').trim();if(t&&t!==TALK.text){TALK.text=t;TALK.changed=performance.now();$('talkHeard').textContent=t}};
-async function talkListen(){if(!TALK.on)return;TALK.text='';TALK.changed=0;talkSet('listening');
- const file=(S.talkFiles||[]).shift()||'';const r=await act('talkStart','',{file,pause:TALK.silenceMs/1000});
+ // Apple end-of-speech / isFinal is ignored. Only Switchboard's silence timer ends the turn.
+ if(ev.voiced){talkBump('energy');return}
+ if(ev.endOfSpeech){talkLog({event:'native-endOfSpeech-ignored',text:TALK.text});return}
+ const txt=String(ev.text||'').trim();if(txt&&txt!==TALK.text){TALK.text=txt;TALK.partials.push({ms:Math.round(performance.now()-TALK.t0),text:txt});talkBump('partial');talkLog({event:'partial',text:txt});$('talkHeard').textContent=txt}};
+async function talkListen(){if(!TALK.on)return;
+ TALK.gen=(TALK.gen||0)+1;
+ try{const v=await act('prefsGet','',{key:'talkPatient'});S.talkPatient=!!(v&&v.value===true)}catch{}
+ talkApplyPause();
+ TALK.text='';TALK.changed=0;TALK.heard=false;TALK.why='';TALK.partials=[];talkSet('listening');
+ const file=(S.talkFiles||[]).shift()||'';
+ talkLog({event:'listen',pauseMs:TALK.silenceMs,patient:!!S.talkPatient,file,newChat:!(S.chat&&S.chat.messages&&S.chat.messages.length)});
+ const r=await act('talkStart','',{file,pause:TALK.silenceMs/1000});
  if(!r||!r.ok){talkEnd((r&&r.error)||'Listening did not start.');return}
  TALK.session=r.session;clearInterval(TALK.timer);
- TALK.timer=setInterval(()=>{if(!TALK.on||TALK.state!=='listening')return;if(TALK.text&&TALK.changed&&performance.now()-TALK.changed>TALK.silenceMs)talkHeard()},200)}
-async function talkHeard(){clearInterval(TALK.timer);talkSet('thinking');const r=await act('talkStop','');if(!TALK.on)return;
- const said=String((r&&r.text)||TALK.text||'').trim();TALK.last=said;talkSet('thinking',{heard:said});
- if(!said){talkListen();return}
- if(TALK_STOP_RX.test(said)){talkEnd('');return}
- let reply='';try{reply=String(await send(said)||'')}catch(e){reply=''}
- if(!TALK.on)return;
- if(reply.trim()){talkSet('speaking');const msgs=[...document.querySelectorAll('#chat .msg.assistant')];const d=msgs[msgs.length-1];const btn=d&&d.querySelector('.raloud');
+ TALK.timer=setInterval(()=>{if(!TALK.on||TALK.state!=='listening')return;if(TALK.heard&&TALK.changed&&performance.now()-TALK.changed>TALK.silenceMs)talkHeard('silence')},200)}
+async function talkHeard(reason){const gen=TALK.gen;clearInterval(TALK.timer);const idle=TALK.changed?Math.round(performance.now()-TALK.changed):0;
+ talkSet('thinking');const r=await act('talkStop','');if(!TALK.on||TALK.gen!==gen)return;
+ const raw=String((r&&r.text)||TALK.text||'').trim();
+ const cleaned=cleanTalk(raw);TALK.last=cleaned||raw;TALK.raw=raw;
+ talkLog({event:'end-of-turn',reason:reason||'silence',pauseMs:TALK.silenceMs,idleMs:idle,lastWhy:TALK.why,raw,cleaned,partials:TALK.partials});
+ talkSet('thinking',{heard:TALK.last,raw});
+ if(!cleaned&&!/[A-Za-z0-9]/.test(raw)){if(TALK.on&&TALK.gen===gen&&!TALK.test)talkListen();return}
+ if(TALK_STOP_RX.test(raw)||TALK_STOP_RX.test(cleaned)){talkEnd('');return}
+ talkLog({event:'sent',text:cleaned||raw});
+ let reply='';try{reply=String(await send(cleaned||raw)||'')}catch(e){reply=''}
+ if(!TALK.on||TALK.gen!==gen)return;
+ if(reply.trim()&&!TALK.test){talkSet('speaking');const msgs=[...document.querySelectorAll('#chat .msg.assistant')];const d=msgs[msgs.length-1];const btn=d&&d.querySelector('.raloud');
   await speakText(speakableText(reply),btn||null)}
- if(TALK.on)talkListen()}
-function talkEnd(msg){TALK.on=false;clearInterval(TALK.timer);act('talkStop','').catch(()=>{});if(TALK.state==='speaking')stopReadAloud();talkSet('off');if(msg){status(msg);setTimeout(()=>status(''),6000)}}
+ if(TALK.on&&TALK.gen===gen&&!TALK.test)talkListen()}
+function talkEnd(msg){TALK.gen=(TALK.gen||0)+1;TALK.on=false;clearInterval(TALK.timer);act('talkStop','').catch(()=>{});if(TALK.state==='speaking')stopReadAloud();talkSet('off');if(msg){status(msg);setTimeout(()=>status(''),6000)}}
 function talkToggle(){if(TALK.on){talkEnd('');return}if(S.busy){status('Wait for the reply to finish, then try Talk.');setTimeout(()=>status(''),3000);return}
  if(micDown||micWait){micDown=false;micWait=false;act('speechUp','')}
  TALK.on=true;TALK.log=[];TALK.t0=performance.now();talkSet('starting');warmKokoro(true);talkListen()}
@@ -1939,4 +1990,73 @@ const _stM14M=window.__selftest;window.__selftest=async(m,e,x)=>{
  if(rap&&rap.undoId){const u=await act('undoLast','');out.remindUndone=!!(u&&u.ok)}
  out.ok=kinds.every(([n])=>out.rows[n]&&out.rows[n].ok)&&out.rows.reminder&&out.rows.reminder.ok&&out.rows.list.editOpened&&out.rows.list.fileHasGravy&&out.rows.list.saved;
  out.paths=trashLater;
+ return JSON.stringify(out,null,1)};
+const _stM14C=window.__selftest;window.__selftest=async(m,e,x)=>{
+ if(m!=='m14clean')return _stM14C(m,e,x);
+ const cases=[
+  ['Um, can you make me a Thanksgiving list','Can you make me a Thanksgiving list'],
+  ['Uh, er, make a list','Make a list'],
+  ['I like turkey','I like turkey'],
+  ['a list and, um, for like Thanksgiving','A list and for Thanksgiving'],
+  ['Make me a grocery list, no, a Thanksgiving list','Make me a Thanksgiving list'],
+  ['Write a shopping list, I mean, a Thanksgiving list','Write a Thanksgiving list'],
+  ['Add milk, actually, add cream','Add cream'],
+  ['Can you make me a? Thanksgiving list.','Can you make me a Thanksgiving list.'],
+  ['Make me a grocery list, no Thanksgiving list.','Make me a Thanksgiving list.'],
+  ['Please wait until I finish this sentence about. Making a shopping list for dinner.','Please wait until I finish this sentence about making a shopping list for dinner.']
+ ];
+ const out={cases:cases.map(([raw,want])=>{const got=cleanTalk(raw);return {raw,want,got,ok:got===want}})};
+ out.ok=out.cases.every(c=>c.ok);
+ return JSON.stringify(out,null,1)};
+const _stM14T=window.__selftest;window.__selftest=async(m,e,x)=>{
+ if(m!=='m14talk')return _stM14T(m,e,x);
+ await boot;
+ const parts=(x||'').split('||').filter(Boolean);
+ const out={runs:[]};
+ const prevPatient=S.talkPatient;
+ const trashChat=async()=>{if(S.chat&&S.chat.id){await act('trashChat','',{id:S.chat.id});S.chats=(S.chats||[]).filter(c=>c.id!==S.chat.id)}};
+ try{
+  for(const part of parts){
+   const [label,file,patient,expectSub]=part.split('|');
+   const run={label,file,patient:patient==='1'};
+   S.talkPatient=run.patient;await act('prefsSet','',{key:'talkPatient',value:run.patient});talkApplyPause();
+   run.pauseMs=TALK.silenceMs;
+   S.auto=true;S.chat=null;newChat();S.talkFiles=[file];
+   TALK.test=true;TALK.raw='';TALK.last='';TALK.text='';
+   let waitBusy=Date.now()+30000;while(S.busy&&Date.now()<waitBusy)await sleep(250);
+   const t0=Date.now();
+   if(S.busy){run.error='busy';run.ok=false;out.runs.push(run);continue}
+   talkToggle();
+   const until=Date.now()+180000;
+   while(TALK.on&&Date.now()<until){
+    const msgs=(S.chat&&S.chat.messages)||[];
+    if(msgs.some(z=>z.role==='assistant'&&String(z.content||'').trim()))break;
+    if(TALK.raw&&msgs.some(z=>z.role==='user')&&!S.busy&&TALK.state==='thinking'){
+     // sent; wait a bit more for the reply
+    }
+    await sleep(250);
+   }
+   await sleep(400);
+   const raw=TALK.raw||'';const cleaned=TALK.last||'';
+   const user=(S.chat&&S.chat.messages||[]).filter(z=>z.role==='user').map(z=>String(z.content||'')).join(' | ');
+   const asst=(S.chat&&S.chat.messages||[]).filter(z=>z.role==='assistant').map(z=>String(z.content||'')).join(' | ');
+   run.ms=Date.now()-t0;run.raw=raw;run.cleaned=cleaned;run.userBubble=user;run.reply=asst.slice(0,500);
+   run.pauseHeld=expectSub?new RegExp(expectSub,'i').test(raw+' '+cleaned+' '+user):true;
+   run.cleanedOk=!/\b(um|uh|er)\b/i.test(cleaned);
+   run.bubbleIsClean=!!user.trim()&&(user.trim()===(cleaned||raw).trim()||user.includes(cleaned));
+   const askedThanks=/thanksgiving/i.test(label+' '+(expectSub||'')+' '+cleaned+' '+user);
+   run.listNotGifts=!/gift ideas|ideas for gifts/i.test(asst)&&(askedThanks?(/\b(turkey|list|potatoes|stuffing|gravy|cranberry|pie|menu|ingredients)\b/i.test(asst)||/\n- |\n\d+\./.test(asst)):true);
+   run.ok=!!raw&&run.pauseHeld&&run.cleanedOk&&run.bubbleIsClean;
+   if(askedThanks)run.ok=run.ok&&run.listNotGifts&&!!asst.trim();
+   out.runs.push(run);
+   TALK.test=false;if(TALK.on)talkEnd('');
+   waitBusy=Date.now()+15000;while(S.busy&&Date.now()<waitBusy)await sleep(250);
+   await trashChat();
+   await sleep(400);
+  }
+ }finally{
+  if(TALK.on)talkEnd('');
+  S.talkPatient=!!prevPatient;talkApplyPause();await act('prefsSet','',{key:'talkPatient',value:S.talkPatient});
+ }
+ out.ok=out.runs.length===parts.length&&out.runs.every(r=>r.ok);
  return JSON.stringify(out,null,1)};
