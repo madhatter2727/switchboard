@@ -82,8 +82,9 @@ enum PortTools {
         case "add_reminder":
             return pend(mainAwait { await ReminderWrite.plan(args: a) })
         case "openReminders":
-            if let u = URL(string: "x-apple-reminderkit://") { NSWorkspace.shared.open(u) }
-            return ["ok": true]
+            return mainSync { AppLaunch.openReminders(identifier: str(a, ["id", "reminderId", "identifier"])) }
+        case "openCalendar":
+            return mainSync { AppLaunch.openCalendar(identifier: str(a, ["id", "eventId", "identifier"])) }
         case "pages_new_document":
             let t = (a["text"] as? String) ?? (a["content"] as? String) ?? ""
             let s = str(a, ["save_path", "path", "save_as"])
@@ -110,6 +111,10 @@ enum PortTools {
         let done = mainSync { ActionCenter.execute(action) }
         var out: [String: Any] = ["text": done.resultText ?? (done.phase == .done ? "Done." : "Nothing changed."), "ok": done.phase == .done, "undoId": done.undoID?.uuidString ?? ""]
         if done.phase == .done, let p = done.editPath, done.kind == .createFile || done.kind == .editFile { out["files"] = [p] }
+        if done.phase == .done, let ident = done.itemIdentifier, !ident.isEmpty {
+            if done.kind == .reminder { out["reminderId"] = ident }
+            if done.kind == .calendarEvent { out["eventId"] = ident }
+        }
         return out
     }
     static func cancel(pendingId: String) { lock.lock(); pendings.removeValue(forKey: pendingId); lock.unlock() }
@@ -146,6 +151,10 @@ enum PortTools {
             let id = d["id"] as? String ?? "", on = d["on"] as? Bool ?? true
             mainSync { Settings.shared.setCalendarEnabled(id, isOn: on, allIdentifiers: CalendarTools.store.calendars(for: .event).map(\.calendarIdentifier)) }
             return ["ok": true]
+        case "openReminders":
+            return mainSync { AppLaunch.openReminders(identifier: d["id"] as? String ?? d["reminderId"] as? String) }
+        case "openCalendar":
+            return mainSync { AppLaunch.openCalendar(identifier: d["id"] as? String ?? d["eventId"] as? String) }
         case "openPath":
             let p = d["path"] as? String ?? ""
             guard case .success(let path) = PathGuard.accept(p) else { return ["ok": false] }

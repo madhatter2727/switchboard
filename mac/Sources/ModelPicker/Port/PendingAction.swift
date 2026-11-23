@@ -55,6 +55,8 @@ struct PendingAction: Identifiable, Equatable {
     var editData: Data? = nil
     var reminderList: String? = nil
     var reminderCreateList: Bool = false
+    /// EventKit calendarItemIdentifier or eventIdentifier, for Open in Reminders / Calendar.
+    var itemIdentifier: String? = nil
 
     var previewText: String {
         var lines = [title, summary]

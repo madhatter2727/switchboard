@@ -717,7 +717,7 @@ async function sendAgent(text){
     if(res.pending){
       const auto=!!S.autoApprove&&AUTO_OK.includes(n)&&!!res.pendingId;
       const ok=auto||await dialog('The assistant wants to change something:\n\n'+res.preview,{yes:'Approve',no:'Deny'});
-      if(ok){const ap=await act('toolApply','',{name:n,args:JSON.stringify(a),pendingId:res.pendingId||''});out=ap.text||'';if(ap.ok){st.status='done';st.text+=auto?' approved (auto)':' approved';if(auto){st.auto=true;st.ts=Date.now()}if(ap.undoId)st.undoId=ap.undoId}else{st.status='failed';st.text+=' failed';out=out||'That did not work. Nothing was changed.';}}
+      if(ok){const ap=await act('toolApply','',{name:n,args:JSON.stringify(a),pendingId:res.pendingId||''});out=ap.text||'';if(ap.ok){st.status='done';st.text+=auto?' approved (auto)':' approved';if(auto){st.auto=true;st.ts=Date.now()}if(ap.undoId)st.undoId=ap.undoId;if(ap.reminderId)st.reminderId=ap.reminderId;if(ap.eventId)st.eventId=ap.eventId}else{st.status='failed';st.text+=' failed';out=out||'That did not work. Nothing was changed.';}}
       else{if(res.pendingId)act('toolCancelId','',{pendingId:res.pendingId});out='The user denied this action. Nothing was changed.';st.status='denied';st.text+=' denied'}}
     st.result=out;st.callId=c.id;if(!made.length)st.call={content:callMsg.content,tool_calls:calls};made.push(st);ch.messages.push(st);saveChat(ch);el.replaceWith(addStep(st));
     api.push({role:'tool',tool_call_id:c.id,name:n,content:String(out)});
@@ -894,12 +894,12 @@ function playRow(path){return madeRow({path,kind:'html'})}
 function madeOf(msgs){const out=[];const seen=new Set();
  msgs.forEach(m=>{if(m.role!=='step'||m.status==='denied')return;
   const a=m.args||{},res=String(m.result||''),txt=String(m.text||'');
-  if(!/DONE|Opened|approved|created|Saved/.test(res+txt)&&m.tool!=='create_file'&&m.tool!=='pages_new_document'&&m.tool!=='edit_file'&&m.tool!=='create_spreadsheet'&&m.tool!=='create_pdf'&&m.tool!=='add_reminder'&&m.tool!=='create_slideshow')return;
+  if(!/DONE|Opened|approved|created|Saved/.test(res+txt)&&m.tool!=='create_file'&&m.tool!=='pages_new_document'&&m.tool!=='edit_file'&&m.tool!=='create_spreadsheet'&&m.tool!=='create_pdf'&&m.tool!=='add_reminder'&&m.tool!=='create_slideshow'&&m.tool!=='create_calendar_event')return;
   let path=a.path||a.save_path||a.target||'';
   if(m.tool==='pages_new_document'&&!path){const sm=res.match(/Saved it to (.+)\.?$/);if(sm)path=sm[1]}
-  if(['create_file','edit_file','pages_new_document','open_item','create_spreadsheet','create_pdf','add_reminder','create_slideshow'].includes(m.tool)||path){
-   const rec={path,kind:m.tool==='add_reminder'?'reminder':/\.html?$/i.test(path)?'html':/\.(xlsx|csv|tsv)$/i.test(path)||m.tool==='create_spreadsheet'?'sheet':/\.(pptx|ppt)$/i.test(path)||m.tool==='create_slideshow'?'slides':(m.tool==='pages_new_document'?'pages':'file'),text:m.tool==='add_reminder'?(a.title||a.text||res||txt): (a.content||a.text||'')};
-   rec.undoId=m.undoId;rec.undone=!!m.undone;
+  if(['create_file','edit_file','pages_new_document','open_item','create_spreadsheet','create_pdf','add_reminder','create_slideshow','create_calendar_event'].includes(m.tool)||path){
+   const rec={path,kind:m.tool==='add_reminder'?'reminder':m.tool==='create_calendar_event'?'event':/\.html?$/i.test(path)?'html':/\.(xlsx|csv|tsv)$/i.test(path)||m.tool==='create_spreadsheet'?'sheet':/\.(pptx|ppt)$/i.test(path)||m.tool==='create_slideshow'?'slides':(m.tool==='pages_new_document'?'pages':'file'),text:(m.tool==='add_reminder'||m.tool==='create_calendar_event')?(a.title||a.text||res||txt): (a.content||a.text||'')};
+   rec.undoId=m.undoId;rec.undone=!!m.undone;rec.reminderId=m.reminderId||'';rec.eventId=m.eventId||'';
    const key=(rec.path||'')+'|'+(rec.text||'').slice(0,40);
    if(!seen.has(key)&&(rec.path||rec.text)){seen.add(key);out.push(rec)}}
  });return out}
@@ -908,10 +908,11 @@ function actionRow(item){const path=item.path||'';const r=document.createElement
   b.onclick=async()=>{b.disabled=true;const res=await act('undoLast','');if(res&&res.ok){item.undone=true;const note=document.createElement('span');note.className='mpath';note.textContent=' '+(res.text||'Undone.');b.replaceWith(note);if(S.chat){const st=(S.chat.messages||[]).find(m=>m.undoId===item.undoId);if(st)st.undone=true;saveChat(S.chat)}}else b.disabled=false};r.appendChild(b)}
  if(item.kind==='html'&&path){const b=document.createElement('button');b.type='button';b.className='playbtn';b.textContent='▶ Play / Open in browser';
   b.onclick=async()=>{const o=await act('openInBrowser','',{path});status(o.ok?'Opened in '+o.browser+'.':'Could not find '+path+'.');setTimeout(()=>status(''),4000)};r.appendChild(b)}
- if(item.kind==='reminder'){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Reminders';f.onclick=()=>act('openReminders','',{});r.appendChild(f)}
+ if(item.kind==='reminder'){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Reminders';f.onclick=()=>act('openReminders','',{id:item.reminderId||''});r.appendChild(f)}
+ else if(item.kind==='event'){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Calendar';f.onclick=()=>act('openCalendar','',{id:item.eventId||''});r.appendChild(f)}
  else if(path){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Finder';
   f.onclick=async()=>{const o=await act('openInBrowser','',{path,dry:1});act('revealPath','',{path:(o&&o.path)||path})};r.appendChild(f)}
- if(item.kind!=='reminder'){const e=document.createElement('button');e.type='button';e.className='oedit';e.textContent='Edit';
+ if(item.kind!=='reminder'&&item.kind!=='event'){const e=document.createElement('button');e.type='button';e.className='oedit';e.textContent='Edit';
   e.onclick=ev=>{ev.preventDefault();openMadeEdit(item,r)};r.appendChild(e)}
  return r}
 async function openMadeEdit(item,row){const host=row&&(row.closest('.msg')||row.parentNode);if(!host)return;
@@ -937,7 +938,8 @@ function madeRow(item){const path=item.path||'';const r=document.createElement('
   b.onclick=async()=>{const o=await act('openInBrowser','',{path});status(o.ok?'Opened in '+o.browser+'.':'Could not find '+path+'.');setTimeout(()=>status(''),4000)};r.appendChild(b)}
  const oc=document.createElement('button');oc.type='button';oc.className='ochat';oc.textContent='Open in chat';
  oc.onclick=ev=>{ev.preventDefault();openMade(item,r.closest('.msg')||r.closest('.step')||$('chat'))};r.appendChild(oc);
- if(item.kind==='reminder'){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Reminders';f.onclick=()=>act('openReminders','',{});r.appendChild(f)}
+ if(item.kind==='reminder'){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Reminders';f.onclick=()=>act('openReminders','',{id:item.reminderId||''});r.appendChild(f)}
+ else if(item.kind==='event'){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Calendar';f.onclick=()=>act('openCalendar','',{id:item.eventId||''});r.appendChild(f)}
  if(path){const f=document.createElement('button');f.type='button';f.className='ofinder';f.textContent='Open in Finder';
   f.onclick=async()=>{const o=await act('openInBrowser','',{path,dry:1});act('revealPath','',{path:(o&&o.path)||path})};r.appendChild(f)}
  if(path){const t=document.createElement('span');t.className='mpath';t.textContent=' '+shortPath(path);r.appendChild(t)}
@@ -946,16 +948,16 @@ async function openMade(item,host){document.querySelectorAll('#chat .madecard').
  const card=document.createElement('div');card.className='madecard';const path=item.path||'';card.dataset.path=path;
  let text=item.text||'',editable=!!path,err='',rows=null;
  if(path){const r=await act('readLocal','',{path});if(r&&r.ok){text=r.text||'';editable=!!r.editable;card.dataset.path=r.path||path;if(r.kind==='sheet'||Array.isArray(r.rows)){rows=r.rows||[];editable=false}if(r.kind==='slides')editable=false}else if(!text)err=(r&&r.error)||'Could not read that file.'}
- const title=path?shortPath(card.dataset.path||path):(item.kind==='reminder'?'Reminder':item.kind==='pages'?'Pages document':'Created item');
+ const title=path?shortPath(card.dataset.path||path):(item.kind==='reminder'?'Reminder':item.kind==='event'?'Calendar event':item.kind==='pages'?'Pages document':'Created item');
  const table=rows?sheetTable(rows):'';
- card.innerHTML='<h4>'+esc(title)+'</h4>'+(path?'<span class="mpath">'+esc(shortPath(card.dataset.path||path))+'</span>':'')+(err?'<div class="madestat">'+esc(err)+'</div>':(table||'<textarea id="madeText" aria-label="File text"></textarea>')+'<div class="madebtns">'+(editable&&path&&!rows?'<button type="button" id="madeSave">Save</button>':'')+(item.kind==='reminder'?'<button type="button" id="madeReminders">Open in Reminders</button>':'')+(path?'<button type="button" id="madeFinder">Open in Finder</button>':'')+'<button type="button" id="madeClose">Close</button><span class="madestat" id="madeStat"></span></div>');
+ card.innerHTML='<h4>'+esc(title)+'</h4>'+(path?'<span class="mpath">'+esc(shortPath(card.dataset.path||path))+'</span>':'')+(err?'<div class="madestat">'+esc(err)+'</div>':(table||'<textarea id="madeText" aria-label="File text"></textarea>')+'<div class="madebtns">'+(editable&&path&&!rows?'<button type="button" id="madeSave">Save</button>':'')+(item.kind==='reminder'?'<button type="button" id="madeReminders">Open in Reminders</button>':'')+(item.kind==='event'?'<button type="button" id="madeCalendar">Open in Calendar</button>':'')+(path?'<button type="button" id="madeFinder">Open in Finder</button>':'')+'<button type="button" id="madeClose">Close</button><span class="madestat" id="madeStat"></span></div>');
  if(table){const hold=document.createElement('textarea');hold.id='madeText';hold.hidden=true;hold.value=text;card.appendChild(hold)}
  if(host&&host.parentNode===$('chat'))host.insertAdjacentElement('afterend',card);else $('chat').appendChild(card);
  const ta=card.querySelector('textarea');if(ta&&!rows){ta.value=text;ta.focus()}
  const st=()=>card.querySelector('#madeStat');
  const save=card.querySelector('#madeSave');if(save)save.onclick=async()=>{const w=await act('writeLocal','',{path:card.dataset.path,text:ta.value});if(st())st().textContent=(w&&w.ok)?'Saved.':((w&&w.error)||'Could not save.');if(w&&w.ok)item.text=ta.value};
  const finder=card.querySelector('#madeFinder');if(finder)finder.onclick=()=>act('revealPath','',{path:card.dataset.path||path});
- const remb=card.querySelector('#madeReminders');if(remb)remb.onclick=()=>act('openReminders','',{});
+ const remb=card.querySelector('#madeReminders');if(remb)remb.onclick=()=>act('openReminders','',{id:item.reminderId||''});const calb=card.querySelector('#madeCalendar');if(calb)calb.onclick=()=>act('openCalendar','',{id:item.eventId||''});
  card.querySelector('#madeClose').onclick=()=>card.remove();
  $('chat').scrollTop=$('chat').scrollHeight;return card}
 function sheetTable(rows){if(!rows||!rows.length)return '<div class="madestat">The sheet is empty.</div>';

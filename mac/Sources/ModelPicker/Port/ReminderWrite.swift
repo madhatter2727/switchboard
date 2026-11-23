@@ -145,6 +145,7 @@ enum ReminderWrite {
         }
         action.phase = .done
         action.undoID = id
+        action.itemIdentifier = rem.calendarItemIdentifier
         let when: String
         if let due = action.eventStart {
             when = ", due " + due.formatted(date: .complete, time: action.eventAllDay ? .omitted : .shortened)

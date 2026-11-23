@@ -140,6 +140,7 @@ enum CalendarTools {
         }
         var done = action
         done.phase = .done
+        done.itemIdentifier = event.eventIdentifier
         let whereName = calendar.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let place = whereName.isEmpty ? "your calendar" : whereName
         done.resultText = "Added “\(title)” to \(place)."

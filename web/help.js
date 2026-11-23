@@ -104,7 +104,8 @@ T('Click the paperclip, attach a PDF from your Desktop, and ask “What is this 
 T('In a New chat with Auto, type “Make a PDF packing list for a weekend trip and put it on my Desktop.” Read the Approve card, then click Approve or Deny.')},
 {id:'openundo',title:'Undo, Open in Finder, and Edit',html:
 '<p>When Switchboard creates something, the reply is the answer itself (for example, the list). Under that answer is a small row of buttons: <b>Undo</b>, <b>Open in Finder</b> (for files), and <b>Edit</b>. Edit opens the content right under the reply so you can change it and save. There is no second “created item” box.</p>'+
-'<p>A reminder is not a file, so you get <b>Open in Reminders</b> instead of Open in Finder, and there is no Edit button for a reminder.</p>'+
+'<p>A reminder is not a file, so you get <b>Open in Reminders</b> instead of Open in Finder, and there is no Edit button for a reminder. That button opens the Reminders app (and shows that reminder when it can).</p>'+
+'<p>A calendar event is not a file either, so you get <b>Open in Calendar</b>, which opens the Calendar app.</p>'+
 '<p>You can also type <b>undo</b> in the chat, choose <b>Edit → Undo Last Action</b>, or use Undo in the Switchboard menu-bar icon. A file that was just created is moved to the Trash (it is not gone forever). A reminder you just added is removed.</p>'+
 T('After you Approve a test file, click Edit to change a line and Save, or click Open in Finder to see the file. Type “undo” (or press Undo under the reply) to put it in the Trash.')},
 {id:'safefolders',title:'Safe folders',html:
