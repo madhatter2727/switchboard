@@ -149,12 +149,14 @@ setInterval(memUpdate,10000);document.addEventListener('visibilitychange',()=>{i
 
 
 // ---- in-page dialogs (WKWebView has no confirm/prompt) ----
-function dialog(text,{input=null,yes='OK',no='Cancel'}={}){return new Promise(res=>{
+function dialog(text,{input=null,yes='OK',no='Cancel',other=null}={}){return new Promise(res=>{
  $('myes').textContent=yes;$('mno').textContent=no;
+ const oth=$('mother');if(oth){if(other){oth.hidden=false;oth.textContent=other.label||"Don't save"}else{oth.hidden=true}}
  setDialogText(text);const mi=$('minput');mi.hidden=input===null;if(input!==null)mi.value=input;$('modal').hidden=false;
  if(input!==null)mi.focus();
- const done=v=>{$('modal').hidden=true;res(v)};
+ const done=v=>{$('modal').hidden=true;if(oth)oth.hidden=true;res(v)};
  $('myes').onclick=()=>done(input===null?true:mi.value);$('mno').onclick=()=>done(null);
+ if(oth)oth.onclick=()=>done(other?other.value:'discard');
  mi.onkeydown=e=>{if(e.key==='Enter')$('myes').click()};
  document.onkeydown=e=>{if(!$('modal').hidden&&e.key==='Escape'){e.preventDefault();$('mno').click()}}})}
 
@@ -1145,30 +1147,55 @@ function notesShow(on){document.body.classList.toggle('notes',on);$('notesView')
 $('notesBtn').onclick=()=>{if(S.busy)return;notesShow(!document.body.classList.contains('notes'))};
 const _newChatN=newChat;newChat=function(){notesShow(false);return _newChatN.apply(this,arguments)};
 const _openChatN=openChat;openChat=function(id){notesShow(false);return _openChatN(id)};
+function notesStamp(n){if(!$('nWhen')||!n)return;$('nWhen').textContent=ndate(n.created)+(n.updated&&n.updated-n.created>5?' · edited '+ndate(n.updated):'')+(n.audioSeconds?' · '+Math.round(n.audioSeconds)+' s recording':'')}
 async function notesLoad(keepId){const r=await act('noteList','');N.notes=(r&&r.notes)||[];
- if(keepId)N.cur=N.notes.find(n=>n.id===keepId)||null;else if(N.cur)N.cur=N.notes.find(n=>n.id===N.cur.id)||null;
- notesList();notesEdit()}
+ const want=keepId!=null&&keepId!==''?String(keepId):(N.cur&&N.cur.id?String(N.cur.id):null);
+ if(N.cur&&N.cur._draft&&!want){notesList();return}
+ if(want){const found=N.notes.find(n=>String(n.id)===want);if(found)N.cur=found;else if(!(N.cur&&String(N.cur.id)===want))N.cur=null}
+ else if(N.cur&&N.cur.id)N.cur=N.notes.find(n=>String(n.id)===String(N.cur.id))||null;
+ notesList();
+ const n=N.cur,open=$('nTitle');
+ if(n&&open&&$('nText')&&!n._draft){$('nTitle').value=n.title||'';$('nText').value=n.text||'';notesStamp(n);return}
+ notesEdit()}
 function notesMatch(n,q){if(!q)return true;const h=((n.title||'')+' '+(n.text||'')).toLowerCase();return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>h.includes(w))}
-function notesList(){const box=$('nList');box.innerHTML='';const q=$('nSearch').value.trim();const ns=N.notes.filter(n=>notesMatch(n,q));
- if(!N.notes.length){box.innerHTML='<div class="sm">No notes yet.</div>';return}
- if(!ns.length){box.innerHTML='<div class="sm">No notes match "'+esc(q)+'".</div>';return}
- for(const n of ns){const d=document.createElement('div');d.className='nitem'+(N.cur&&N.cur.id===n.id?' sel':'');
-  d.innerHTML='<b>'+esc(n.title||'Voice note')+'</b><span class="sm">'+esc(ndate(n.created))+' · '+esc((n.text||'').slice(0,80))+'</span>';
-  d.onclick=async()=>{await notesSaveIfChanged();N.cur=n;notesList();notesEdit()};box.appendChild(d)}}
+function notesIsDirty(){const n=N.cur;if(!n||!$('nTitle'))return false;return $('nTitle').value.trim()!==(n.title||'')||$('nText').value!==(n.text||'')}
+async function notesAskIfDirty(){if(!notesIsDirty())return 'ok';
+ const c=await dialog('Save this note first?',{yes:'Save',no:'Cancel',other:{label:"Don't save",value:'discard'}});
+ if(c===null)return 'cancel';if(c==='discard')return 'discard';
+ return (await notesSaveIfChanged(true))?'ok':'cancel'}
+function notesList(){const box=$('nList');box.innerHTML='';const q=$('nSearch').value.trim();const draft=N.cur&&N.cur._draft;const ns=N.notes.filter(n=>notesMatch(n,q));
+ if(!N.notes.length&&!draft){box.innerHTML='<div class="sm">No notes yet.</div>';return}
+ if(!ns.length&&!draft){box.innerHTML='<div class="sm">No notes match "'+esc(q)+'".</div>';return}
+ const draw=n=>{const d=document.createElement('div');d.className='nitem'+(N.cur&&((N.cur.id&&n.id&&N.cur.id===n.id)||(N.cur._draft&&n._draft))?' sel':'');
+  d.innerHTML='<b>'+esc(n.title||(n._draft?'New note':'Voice note'))+'</b><span class="sm">'+esc(n._draft?'Not saved yet':(ndate(n.created)+' · '+(n.text||'').slice(0,80)))+'</span>';
+  d.onclick=async()=>{if(N.cur&&n&&N.cur.id&&n.id&&N.cur.id===n.id)return;const a=await notesAskIfDirty();if(a==='cancel')return;N.cur=n;notesList();notesEdit()};box.appendChild(d)};
+ if(draft&&!q)draw(N.cur);for(const n of ns)draw(n)}
 $('nSearch').oninput=()=>notesList();
 function notesEdit(){const e=$('nEdit');const n=N.cur;
- if(!n){e.innerHTML='<div class="nempty">'+(N.notes.length?'Pick a note on the left, or press Record for a new one.':'Press Record, then talk. Typd writes your words here. Press Stop when you\'re done.')+'</div>';return}
+ if(!n){e.innerHTML='<div class="nempty">'+(N.notes.length?'Pick a note on the left, or click New note (or press Record).':'Click New note to type one, or press Record and talk. Typd writes your words here. Press Stop when you\'re done.')+'</div>';return}
  e.innerHTML='<input id="nTitle" aria-label="Title"><div class="sm" id="nWhen"></div><textarea id="nText" aria-label="Note text"></textarea><div class="nrow"><button type="button" id="nSave">Save</button><button type="button" id="nOpen">Open file</button><button type="button" id="nFind">Show in Finder</button><span style="flex:1"></span><button type="button" class="ndel" id="nDel"><span class="bi" data-ic="trash" data-s="13"></span> Delete</button></div>';
  $('nTitle').value=n.title||'';$('nText').value=n.text||'';
  $('nWhen').textContent=ndate(n.created)+(n.updated&&n.updated-n.created>5?' · edited '+ndate(n.updated):'')+(n.audioSeconds?' · '+Math.round(n.audioSeconds)+' s recording':'');
  e.querySelectorAll('.bi').forEach(x=>{x.innerHTML=IC(x.dataset.ic,+x.dataset.s||18)});
- $('nSave').onclick=()=>notesSaveIfChanged(true);$('nTitle').onblur=()=>notesSaveIfChanged();$('nText').onblur=()=>notesSaveIfChanged();
+ $('nSave').onclick=()=>notesSaveIfChanged(true);
  $('nOpen').onclick=()=>act('openPath','',{path:n.md});$('nFind').onclick=()=>act('revealPath','',{path:n.md});
  $('nDel').onclick=async()=>{if(!(await dialog('Delete the note "'+(n.title||'Voice note')+'"? It goes to the Trash (with its recording), so you can still get it back.')))return;
   const r=await act('noteTrash','',{id:n.id});if(!r||!r.ok){nState('Could not move that note to the Trash.');return}N.cur=null;nState('Moved to the Trash.');notesLoad()}}
-async function notesSaveIfChanged(force){const n=N.cur;if(!n||!$('nTitle'))return;const t=$('nTitle').value.trim(),x=$('nText').value;
- if(!force&&t===(n.title||'')&&x===(n.text||''))return;const r=await act('noteSave','',{id:n.id,title:t,text:x});
- if(r&&r.ok){nState('Saved.');setTimeout(()=>{if($('nState').textContent==='Saved.')nState('')},2000);await notesLoad(r.id)}else nState((r&&r.err)||'Could not save.')}
+async function notesSaveIfChanged(force){const n=N.cur;if(!n||!$('nTitle')||N._saving)return !N._saving?true:N._saving;
+ const title=$('nTitle').value.trim(),text=$('nText').value;
+ if(!force&&title===(n.title||'')&&text===(n.text||''))return true;
+ N._saving=true;
+ const args={title,text};if(n.id&&!n._draft)args.id=n.id;
+ const r=await act('noteSave','',args);N._saving=false;
+ if(r&&r.ok){nState('Saved.');setTimeout(()=>{if($('nState').textContent==='Saved.')nState('')},2000);
+  const id=r.id||n.id;N.cur={...n,...r,id,_draft:false};delete N.cur.ok;delete N.cur.err;
+  await notesLoad(id);return true}
+ nState((r&&r.err)||'Could not save.');return false}
+async function notesNew(){if(N.busy||N.rec){nState('Stop recording first, then start a new note.');return}
+ const a=await notesAskIfDirty();if(a==='cancel')return;
+ N.cur={_draft:true,title:'',text:'',created:Date.now()/1000};$('nSearch').value='';nState('');
+ notesList();notesEdit();if($('nTitle'))$('nTitle').focus()}
+$('nNew').onclick=()=>notesNew();
 $('nRec').onclick=async()=>{if(N.busy)return;
  if(!N.rec){if(TALK.on){nState('Stop Talk mode first, then record a note.');return}await notesSaveIfChanged();
   // A fresh blank note if nothing is open, otherwise keep the open one and append by focusing it.
@@ -1228,6 +1255,46 @@ const _stNotesA=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='notes
  $('nAsk').value=x||'What do I need to buy?';$('nAskF').requestSubmit();await sleep(300);for(let i=0;i<240&&N.asking;i++)await sleep(500);
  const secs=(Date.now()-t0)/1000;if(!was)await act('stop','lfm3text');await sleep(300);
  return JSON.stringify({answer:$('nAns').textContent,secs,lfm3WasOn:was})};
+
+
+// selftest m14notes (Nov 23): New note, Save keeps the editor, several notes in a row, unsaved prompt. Scratch notes are moved to the Trash.
+const _stM14N=window.__selftest;window.__selftest=async(m,e,x)=>{
+ if(m!=='m14notes')return _stM14N(m,e,x);
+ await boot;notesShow(true);await sleep(400);
+ const out={ids:[]};const mark='Switchboard scratch M14 ';
+ const trash=async id=>{if(id){await act('noteTrash','',{id});}};
+ try{
+  $('nNew').click();await sleep(200);
+  out.hasNew=!!$('nNew')&&getComputedStyle($('nNew')).display!=='none';
+  out.draftOpen=!!(N.cur&&N.cur._draft)&&!!$('nTitle');
+  $('nTitle').value=mark+'Apples';$('nText').value='Buy apples and oats.';
+  $('nSave').click();await sleep(600);
+  out.afterSaveEditor=($('nText')&&$('nText').value)||'';
+  out.afterSaveTitle=($('nTitle')&&$('nTitle').value)||'';
+  out.notCleared=out.afterSaveEditor.includes('apples')&&!document.querySelector('#nEdit .nempty');
+  out.inList=(N.notes||[]).some(n=>n.id=== (N.cur&&N.cur.id) && /Apples/.test(n.title||''));
+  if(N.cur&&N.cur.id)out.ids.push(N.cur.id);
+  $('nNew').click();await sleep(200);
+  out.secondDraft=!!(N.cur&&N.cur._draft);
+  $('nTitle').value=mark+'Bread';$('nText').value='Sourdough loaf.';
+  $('nSave').click();await sleep(600);
+  if(N.cur&&N.cur.id)out.ids.push(N.cur.id);
+  out.twoNotes=out.ids.length===2 && (N.notes||[]).filter(n=>out.ids.includes(n.id)).length===2;
+  out.secondVisible=($('nText')&&$('nText').value||'').includes('Sourdough');
+  $('nNew').click();await sleep(150);
+  $('nTitle').value=mark+'Unsaved';$('nText').value='This should be discarded.';
+  const p1=notesNew();await sleep(250);
+  out.prompt=!$('modal').hidden && /Save this note first/.test($('mtext').textContent||'');
+  out.promptButtons=[$('myes')&&$('myes').textContent,$('mother')&&$('mother').textContent,$('mno')&&$('mno').textContent];
+  $('mno').click();await sleep(200);await p1;
+  out.cancelKept=($('nText')&&$('nText').value||'').includes('discarded')&&N.cur&&N.cur._draft;
+  const p2=notesNew();await sleep(250);
+  $('mother').click();await sleep(200);await p2;
+  out.discarded=!!(N.cur&&N.cur._draft)&&!($('nText')&&($('nText').value||'').includes('discarded'));
+  out.unsavedNotListed=!(N.notes||[]).some(n=>/Unsaved/.test(n.title||''));
+  out.ok=!!(out.hasNew&&out.draftOpen&&out.notCleared&&out.inList&&out.twoNotes&&out.secondVisible&&out.prompt&&out.cancelKept&&out.discarded&&out.unsavedNotListed);
+ }finally{for(const id of out.ids)await trash(id);await notesLoad();N.cur=null;notesList();notesEdit()}
+ return JSON.stringify(out,null,1)};
 
 // ---------- Search my files (Oct 29) ----------
 // She adds folders (files stay put). Switchboard keeps its own index; meaning search uses EmbeddingGemma 2 (own engine on 8116,

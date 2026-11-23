@@ -50,10 +50,11 @@ T('Click in the box that says “Ask anything…”. Type a short sentence, pres
 T('Click the round mic next to the message box, say a short sentence, click the mic again, and read the words in the box before you press Send.')},
 {id:'notes',title:'Notes',html:
 '<p>The <b>Notes</b> button (just under New chat) opens Switchboard’s own notes. They stay on this Mac, and they are separate from the Bark Voice Notes app.</p>'+
-'<p>Press <b>Record</b>, talk, then press <b>Stop</b>. Typd writes your words into the note. The title is the first few words; you can change it. Newest notes appear first. The search box finds words in titles and text. Click a note to edit it — it saves when you click away or press Save.</p>'+
+'<p>Click <b>New note</b> at the top to start a blank note, type it, and press <b>Save</b>. After you save, the note stays open in the editor and also appears in the list on the left, so you can click New note again and write another. If you start a new note (or switch notes) with unsaved words, Switchboard asks “Save this note first?” — Save, Don’t save, or Cancel.</p>'+
+'<p>Or press <b>Record</b>, talk, then press <b>Stop</b>. Typd writes your words into the note. The title is the first few words; you can change it. Newest notes appear first. The search box finds words in titles and text. Click a note to edit it, then press Save.</p>'+
 '<p><b>Open file</b> and <b>Show in Finder</b> open the readable copy of that note. <b>Delete</b> always asks first.</p>'+
 '<p>At the bottom you can <b>Ask about my notes</b> — for example, “what do I need to buy?” Switchboard answers from your notes only, and it names the note it used.</p>'+
-T('Click Notes, press Record, say “Buy milk and apples,” press Stop, and look for that note in the list. You can delete the test note afterwards; it will ask first.')},
+T('Click Notes, then New note. Type a short shopping line, press Save, and check that the words stay in the editor and the note appears in the list. Click New note again to start another. You can delete the test notes afterwards; it will ask first.')},
 {id:'readaloud',title:'Read aloud',html:
 '<p>Each reply has a <b>Read aloud</b> button (a speaker). Click it and Switchboard speaks the reply on this Mac. Click again to stop. Code in the reply is skipped.</p>'+
 '<p>Open <b>Settings</b> (the gear at the top right) and scroll to Read aloud to pick a voice and a speed. There are 28 English voices already on this Mac (nothing is downloaded), and a <b>Play sample</b> button lets you hear one before you choose. Speeds run from 1× (normal) to 2× (faster).</p>'+

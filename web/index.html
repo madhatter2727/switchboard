@@ -19,7 +19,8 @@
   <header><div class="cur"><span id="curChip" class="curchip"></span><div id="cur">No model picked yet</div></div><div id="status"></div><div class="hr"><label id="autoBox" title="Edits go through without asking. Deleting still asks."><input type="checkbox" id="autoAp"><span>Auto approve</span></label><label id="webBox" title="Look things up on the web (DuckDuckGo) before answering. Only reads web pages; never changes anything."><input type="checkbox" id="webOn"><span>Search the web</span></label><label id="agentBox"><input type="checkbox" id="agent"><span>Agent mode</span></label><button id="helpBtn" type="button" class="ib helpbtn" title="How to use Switchboard" aria-label="How to use Switchboard"><span class="bi" data-ic="help" data-s="20"></span><span class="hl">Help</span></button><button id="gear" type="button" class="ib" title="Settings" aria-label="Settings"><span class="bi" data-ic="gear" data-s="20"></span></button></div></header><div id="agentNote"></div><div id="autoNote" hidden>Auto approve is ON. Edits go through without asking. Deleting still asks. Each auto-approved step is logged in the chat.</div>
   <section id="notesView" hidden>
    <div class="nhead"><div><h2>Notes</h2><div class="sm">Talk, and Switchboard writes it down. Notes stay on this Mac (separate from Bark Voice Notes).</div></div>
-    <button id="nRec" type="button"><span class="bi" data-ic="mic" data-s="18"></span><span id="nRecTxt">Record</span></button></div>
+    <div class="nrow nheadbtns"><button id="nNew" type="button" title="Start a blank note"><span class="bi" data-ic="plus" data-s="16"></span><span>New note</span></button>
+    <button id="nRec" type="button"><span class="bi" data-ic="mic" data-s="18"></span><span id="nRecTxt">Record</span></button></div></div>
    <div id="nState" class="sm"></div>
    <div class="nbody"><div class="ncol"><div class="nsearch"><span class="bi" data-ic="search" data-s="15"></span><input id="nSearch" placeholder="Search notes"></div><div id="nList"></div></div>
     <div id="nEdit"><div class="nempty">Press Record and say what's on your mind. When you press Stop, it becomes a note here.</div></div></div>
@@ -44,7 +45,7 @@
 <div id="miniBar"><button id="miniOpen" type="button">Open full window</button><button id="miniQuit" type="button">Quit</button></div>
 <div id="help" hidden><div class="box helpbox"><div class="helphead"><h2>How to use Switchboard</h2><div class="helpsearch"><span class="bi" data-ic="search" data-s="16"></span><input id="helpQ" type="search" placeholder="Search this guide" aria-label="Search this guide"></div><button id="helpClose" type="button">Close</button></div><div class="helpbody"><nav id="helpToc" aria-label="Guide topics"></nav><article id="helpArticle"></article></div></div></div>
 <div id="settings" hidden><div class="box big"><h2>Settings</h2><div id="sbody"></div><div class="mb"><button id="sclose">Close</button></div></div></div>
-<div id="modal" hidden><div class="box"><div id="mtext"></div><input id="minput" hidden><div class="mb"><button id="mno">Cancel</button><button id="myes">OK</button></div></div></div>
+<div id="modal" hidden><div class="box"><div id="mtext"></div><input id="minput" hidden><div class="mb"><button id="mno">Cancel</button><button id="mother" type="button" hidden>Don't save</button><button id="myes">OK</button></div></div></div>
 <script src="icons.js"></script>
 <script>document.querySelectorAll('.bi').forEach(e=>{e.innerHTML=IC(e.dataset.ic,+e.dataset.s||18,+e.dataset.sw||2.2)});document.querySelector('.brand .logo').innerHTML=LOGO(34);</script>
 <script src="app.js"></script>

@@ -405,3 +405,8 @@ body.mini #helpBtn{display:none}
  #helpToc{width:auto;border-right:0;border-bottom:2px solid var(--line);max-height:28%;display:flex;flex-wrap:wrap;gap:4px;padding:8px}
  #helpToc a{padding:5px 8px}
 }
+
+/* Notes: New note + keep the editor after Save */
+.nheadbtns{display:flex;align-items:center;gap:8px;flex:none}
+#nNew{padding:8px 14px;border-radius:999px;font-size:14.5px;background:var(--mint);color:#3A3F5C}
+#mother{background:var(--card)}
