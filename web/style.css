@@ -356,7 +356,11 @@ body.search main>header,body.search #agentNote,body.search #autoNote,body.search
 #talkBar[data-state=listening] .tdot{background:#E8685A;animation:pulse 1s ease-in-out infinite}
 #talkBar[data-state=thinking] .tdot{background:#F2C14E}
 #talkBar[data-state=speaking] .tdot{background:#5BBF8A;animation:pulse 1s ease-in-out infinite}
-#talkHeard{flex:1;color:var(--muted);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#talkHeard{flex:1;color:var(--ink);font-weight:800;font-size:16px;line-height:1.35;white-space:normal;max-height:4.8em;overflow:auto}
+#talkBar[data-state=listening] #talkHeard{color:var(--ink)}
+#talkBar[data-state=error]{border-color:var(--err)}
+#talkLive{margin:0 16px 8px;padding:8px 12px;border:2px dashed var(--line);border-radius:14px;background:var(--field);color:var(--ink);font:700 15px var(--font);min-height:2.2em}
+#talkLive[hidden]{display:none!important}
 #talkEnd{border:2px solid var(--line);border-radius:12px;padding:3px 10px;background:var(--bg);font:800 12px var(--font);cursor:pointer}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 .msg a.mdlink{color:#3B6FD8;text-decoration:underline;cursor:pointer;word-break:break-word}

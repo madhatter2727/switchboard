@@ -187,13 +187,15 @@ function writeState(){if(S.sel)act('state','',{json:JSON.stringify(S.sel)})}
 
 function bbLoadNote(){const n=document.createElement('div');n.className='attnote';n.textContent='Warming up Gemma 4 26B (Big Brain)… it was off to save memory. The first answer after warming up is slower.';const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';c.appendChild(n);c.scrollTop=c.scrollHeight;return n} // Nov 13
 function l3LoadNote(){const n=document.createElement('div');n.className='attnote';n.textContent='Loading 3D Coder… (it was off to save memory; this takes about a minute)';const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';c.appendChild(n);c.scrollTop=c.scrollHeight;return n} // Nov 2
+function chatStartNote(name){const n=document.createElement('div');n.className='attnote';n.textContent='Starting '+name+'… it was off, so the first answer may take a minute.';const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';c.appendChild(n);c.scrollTop=c.scrollHeight;return n}
 async function waitUp(e,sec=300){for(let i=0;i<sec;i++){const j=await getJSON(e.base+'/models',2);if(j&&j.data)return true;await new Promise(r=>setTimeout(r,1000))}return false}
 async function ensureEngine(eid,mid){
  const e=ENGINES.find(x=>x.id===eid);
- if(!(await getJSON(e.base+'/models'))){const l3=eid==='little3d',bb=eid==='bigbrain',t0=Date.now();status(l3?'Loading 3D Coder…':bb?'Warming up Big Brain…':'Starting '+e.name+'…');const note=l3?l3LoadNote():bb?bbLoadNote():null;await act('start',eid);S.startedByUs.add(eid);
+ if(!(await getJSON(e.base+'/models'))){const l3=eid==='little3d',bb=eid==='bigbrain',t0=Date.now();status(l3?'Loading 3D Coder…':bb?'Warming up Big Brain…':'Starting '+e.name+'…');
+   const note=l3?l3LoadNote():bb?bbLoadNote():chatStartNote(e.name);await act('start',eid);S.startedByUs.add(eid);
    const ok=await waitUp(e,l3?180:bb?240:(eid==='lfm3vl'||eid==='lfm3text')?60:300);S.lastColdStart={eid,ok,secs:Math.round((Date.now()-t0)/1000)};
-   if(note)note.textContent=bb?(ok?'Big Brain warmed up in '+S.lastColdStart.secs+' s.':'Big Brain did not start within 4 minutes.'):ok?'3D Coder loaded in '+S.lastColdStart.secs+' s.':'The 3D Coder did not start within 3 minutes.';
-   if(!ok){status('');return false}} // Nov 1: little3d 180s. Nov 2: on demand; 'Loading 3D Coder…' shown in the chat while it starts
+   if(note)note.textContent=l3?(ok?'3D Coder loaded in '+S.lastColdStart.secs+' s.':'The 3D Coder did not start within 3 minutes.'):bb?(ok?'Big Brain warmed up in '+S.lastColdStart.secs+' s.':'Big Brain did not start within 4 minutes.'):(ok?(e.name+' is ready ('+S.lastColdStart.secs+' s).'):(e.name+' did not start in time.'));
+   if(!ok){status('');return false}} // Nov 1: little3d 180s. Nov 2: on demand; Nov 23: any cold start shows “Starting the model…” in the chat
  if(eid==='magnitude'&&S.magLoaded!==mid){status('Loading model into Magnitude…');await act('load','magnitude',{model:mid});S.magLoaded=mid}
  status('');return true}
 async function pick(eid,mid,keepAuto){
@@ -340,6 +342,25 @@ const _FILE_RX=/\b(?:pages|keynote|textedit|docx|txt|markdown|notes app|my notes
 const SHEET_RX=/\b(?:make|create|write|save|build|draft)\b[^.?!\n]{0,40}\b(?:budget|table|spreadsheet|workbook)\b|\b(?:budget|expense|expenses)\s+(?:sheet|table|spreadsheet|workbook)\b|\btable in excel\b/i;
 const SLIDE_RX=/\b(?:make|create|write|save|build|draft)\b[^.?!\n]{0,40}\b(?:slideshow|slide show|slide deck|slides|presentation|pptx|powerpoint|keynote)\b|\b(?:slideshow|slide[- ]?show|slide deck|powerpoint|pptx)\b/i;
 const FILE_RX={test:t=>_FILE_RX.test(t)||SHEET_RX.test(t)||SLIDE_RX.test(t)};
+// Nov 23: pick a model by how hard the writing job is, not by the word "doc".
+const HEAVY_WRITE_RX=/\b(research|look(?:\s+it)?\s+up|search the web|web search|two[ -]?page|2[ -]?page|\d+[ -]?page|multi[ -]?section|long (?:report|doc|document|essay)|(?:detailed|in[ -]?depth|thorough|comprehensive) (?:report|doc|document|essay)|report|analysis|analy[sz]e|summar(?:y|ize|ising|izing)|from (?:my|these) files|based on (?:my|the) (?:files|notes|data)|tables? from|in depth)\b/i;
+function isHeavyWrite(t){return HEAVY_WRITE_RX.test(t)}
+function isSimpleWrite(t){
+ if(isHeavyWrite(t))return false;
+ if(/\b(remind(?:er|ers)?|calendar|schedule|meetings?|my files|finder|pages|keynote|numbers|textedit)\b/i.test(t))return false;
+ return /\b(?:make|create|write|save|draft|put together)\b[^.?!\n]{0,80}\b(?:short\s+|quick\s+|simple\s+|brief\s+)?(?:list|note|notes|doc|docs|document|text file|\.txt|memo|letter)\b/i.test(t)
+  ||/\b(?:short|quick|simple|brief)\s+(?:list|note|doc|document)\b/i.test(t)}
+function smallWriteAgent(){if(haveModel('bonsai4b'))return {e:'bonsai4b',m:ALIAS.bonsai4b,name:'Bonsai 4B',agent:true,why:'a short document or list'};return null}
+function preferDocxPath(path,userText){
+ const t=String(userText||''),p=String(path||'');
+ if(!p||!/\b(docs?|document)\b/i.test(t))return p;
+ if(/\b(plain text|markdown|\.txt|\.md)\b/i.test(t))return p;
+ if(/\.(docx|pdf|xlsx|pptx|html?)$/i.test(p))return p;
+ if(/\.(txt|md)$/i.test(p))return p.replace(/\.(txt|md)$/i,'.docx');
+ if(!/\.[a-z0-9]{1,8}$/i.test((p.split('/').pop()||'')))return p+'.docx';
+ return p}
+
+
 function chatNote(t){const n=document.createElement('div');n.className='attnote';n.textContent=t;const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';c.appendChild(n);c.scrollTop=c.scrollHeight}
 function haveModel(eid){return (S.models[eid]||[]).length>0}
 // ---- Picture routing (Oct 27): with a picture attached Auto picks the BEST model that can see pictures, on any engine. ----
@@ -369,12 +390,15 @@ function autoRoute(text){
  if(THREE_D_RX.test(text)&&haveModel('little3d'))return {e:'little3d',m:ALIAS.little3d,name:'3D Coder',agent:false,why:'3D scene'}; // Nov 1: after pictures, before coding
  const raptor=pickRaptor(S.models.osaurus||[]);
  const R={e:'osaurus',m:raptor.id,name:raptor.label||LABEL[raptor.id]||'Raptor',agent:false};
- if(needMac(text))return {...R,agent:true,why:'files or calendar'}; // Nov 13: before coding words, so "open my notes app" etc. get tools
- if(needWeb(text))return {...R,agent:true,web:true,why:URL_RX.test(text)?'a link':'web search'}; // Nov 13: Raptor has the web tools
+ if(needMac(text)&&!isSimpleWrite(text))return {...R,agent:true,web:!!needWeb(text),why:'files or calendar'}; // local Mac work first, even if a word like "yesterday" also looks like news
+ if(needWeb(text)||isHeavyWrite(text))return {...R,agent:true,web:!!needWeb(text),why:needWeb(text)?(URL_RX.test(text)?'a link':'web search'):'a longer document or research'};
+ if(isSimpleWrite(text)){const s=smallWriteAgent();return s||{...R,agent:true,why:'a short document or list'}}
  if(CODE_RX.test(text)){
   if(haveModel('bonsai9b'))return {e:'bonsai9b',m:ALIAS.bonsai9b,name:'Bonsai 9B',agent:false,why:'coding'}; // Nov 2: the Spark backup step is gone (Spark is hidden)
   return {...R,why:'coding (no coder installed)'}}
- if(FILE_RX.test(text))return {...R,agent:true,why:'files or calendar'};
+ if(FILE_RX.test(text)){
+  if(isSimpleWrite(text)){const s=smallWriteAgent();if(s)return s}
+  return {...R,agent:true,why:'files or calendar'}}
  if(haveModel('bonsai4b'))return {e:'bonsai4b',m:ALIAS.bonsai4b,name:'Bonsai 4B',agent:false,why:'quick chat'};
  return {...R,why:'quick chat'}}
 // ---- Auto may pick Apple (built-in) for plain, short chat only (Oct 22). Apple's model holds about 4,000 tokens. ----
@@ -566,7 +590,7 @@ const TOOLS=[
  ['ask_photo_reader','Ask the local Photo Reader about one image file (jpg, png, heic, gif, webp, tiff). Stays on this Mac.',{path:['string','Path of the image.'],question:['string','What to ask about the image.']},['path','question']],
  ['move_items','Prepare a move of files into a destination folder. Nothing moves until the user approves.',{paths:['array','Paths to move.'],destination_folder:['string','Folder to move them into. Created if missing.']},['paths','destination_folder']],
  ['rename_item','Prepare a rename of one file. Nothing changes until the user approves.',{path:['string','File to rename.'],new_name:['string','New file name only, not a path.']},['path','new_name']],
- ['create_file','CREATE A NEW FILE and write text into it, right now. Use this whenever the user asks you to make, write, save or create a note, document, text file, Markdown file, Word document (.docx) or code file. You do the writing yourself; never tell the user how to do it. Works for .txt, .md, .docx, .rtf, .html and code files. A plain name goes on the Desktop. Will not overwrite an existing file (use edit_file for that).',{path:['string','Where to save it, with the file name and extension, e.g. Desktop/Shopping list.txt or Documents/Letter.docx.'],content:['string','The full text to put in the file.']},['path','content']],
+ ['create_file','CREATE A NEW FILE and write the contents yourself, right now. If the user asks for a doc or document, save a Word .docx file (Pages can open it) unless they asked for a plain text file, .txt, or Markdown. Use .txt or .md only when they ask for plain text or markdown. A plain name goes on the Desktop. Will not overwrite an existing file (use edit_file for that).',{path:['string','Where to save it, with the file name and extension, e.g. Desktop/Thanksgiving list.docx or Documents/Letter.docx. Use .txt only when they want plain text.'],content:['string','The full text to put in the file.']},['path','content']],
  ['edit_file','CHANGE AN EXISTING FILE: add text to the end (append), add text at the top (prepend), replace some exact text (replace, give find + text), or rewrite the whole file (overwrite). Use this whenever the user asks you to edit, update, add to, fix or change a file. You do the editing yourself; never tell the user how. The user sees an Approve card first; a backup is kept and Undo puts the old version back. Works for .txt, .md, .docx, .rtf, .html and code files (read_file_text first if you need the exact current words).',{path:['string','The file to change.'],mode:['string','append, prepend, replace or overwrite'],text:['string','The new text (for replace: what to put instead).'],find:['string','For replace only: the exact text to find in the file.']},['path','mode','text']],
  ['create_slideshow','CREATE A NEW SLIDESHOW as a PowerPoint file (.pptx) that opens in Keynote or PowerPoint. Use this whenever the user asks you to make, create or save a slideshow, slide deck, presentation, Keynote deck, or PowerPoint. You write the title and bullet slides yourself; never tell the user how to do it. A plain name goes on the Desktop as .pptx. The user sees an Approve card first. Will not overwrite an existing file.',{path:['string','Where to save it, e.g. Desktop/Weekend.pptx. A name with no folder goes on the Desktop.'],title:['string','Optional title for the first slide / the deck.'],slides:['array','The slides. Each item can be a title followed by bullet lines (for example: Saturday\n- Farmers market\n- Walk the dog), or a short title alone.']},['slides']],
  ['add_reminder','ADD A NEW APPLE REMINDER. Use this whenever the user asks you to add, set, or create a reminder, or says remind me. You fill in the title (and optional due date and list) yourself; never tell the user how to do it. The user sees an Approve card first. Nothing is saved until they approve. If they name a list that does not exist, the card will say a new list will be created.',{title:['string','The reminder, e.g. Call the dentist.'],due:['string','Optional due date, like 2026-11-20, 2026-11-20T15:00, today, or tomorrow.'],list:['string','Optional Reminders list name. Uses the default list when omitted.']},['title']],
@@ -682,6 +706,7 @@ async function sendAgent(text){
     let a={};try{a=JSON.parse(c.function.arguments||'{}')}catch{}
     const n=c.function.name;const sig=n+JSON.stringify(a);S.sig[sig]=(S.sig[sig]||0)+1;
     if(S.sig[sig]>2){S.repeats++;api.push({role:'tool',tool_call_id:c.id,name:n,content:'You already ran '+n+' with exactly these arguments twice for this request. Do not repeat it. Answer the user now with what you have.'});continue} // loop guard
+    if(n==='create_file'&&a&&a.path)a.path=preferDocxPath(a.path,text);
     const st={role:'step',tool:n,args:a,text:describe(n,a),status:'',ts:Date.now()};const el=addStep(st);
     let res,out;
     if(n==='read_file_text'&&!(Number(a.offset)>0)){out=await readWhole(a,text,api,prog);res={}}
@@ -1088,7 +1113,9 @@ const _stRoute=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='route'
   {name:'plain scene word',text:'describe the opening scene of Hamlet'},
   {name:'long reasoning',text:'Compare the pros and cons of renting vs buying, step by step'},
   {name:'Apple-locked chat turns into coding',text:'Can you debug this javascript function?',lock:L},
-  {name:'Apple-locked chat still short',text:'Thanks, and one more fun fact?',lock:L}];
+  {name:'Apple-locked chat still short',text:'Thanks, and one more fun fact?',lock:L},
+  {name:'short thanksgiving doc',text:'make a doc with a short Thanksgiving list'},
+  {name:'research report doc',text:'research otters and write a 2-page report doc'}];
  const keepChat=S.chat,keepAtt=S.att,keepDown=S.appleDown;
  try{
  for(const c of cases){S.chat={id:'route-test',messages:c.hist||[],lock:c.lock||null};S.att=c.att||[];
@@ -1169,7 +1196,7 @@ const _stDoc=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='docchip'
 // ---------- Notes tab (Oct 29) ----------
 // Switchboard's OWN notes (the Bark Voice Notes app is separate and untouched). Nov 18: Record focuses the note and
 // starts Typd, which types into the note. Stop ends Typd and saves. "Ask about my notes" still goes to LFM3 1.7B (8110).
-const N={notes:[],cur:null,rec:false,busy:false,timer:null};
+const N={notes:[],cur:null,rec:false,busy:false,timer:null,dirty:false};
 const ndate=t=>new Date((t||0)*1000).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 const nState=t=>{$('nState').textContent=t||''};
 function notesShow(on){document.body.classList.toggle('notes',on);$('notesView').hidden=!on;if(on)notesLoad()}
@@ -1187,7 +1214,7 @@ async function notesLoad(keepId){const r=await act('noteList','');N.notes=(r&&r.
  if(n&&open&&$('nText')&&!n._draft){$('nTitle').value=n.title||'';$('nText').value=n.text||'';notesStamp(n);return}
  notesEdit()}
 function notesMatch(n,q){if(!q)return true;const h=((n.title||'')+' '+(n.text||'')).toLowerCase();return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>h.includes(w))}
-function notesIsDirty(){const n=N.cur;if(!n||!$('nTitle'))return false;return $('nTitle').value.trim()!==(n.title||'')||$('nText').value!==(n.text||'')}
+function notesIsDirty(){if(N.dirty)return true;const n=N.cur;if(!n||!$('nTitle'))return false;return $('nTitle').value.trim()!==(n.title||'')||$('nText').value!==(n.text||'')}
 async function notesAskIfDirty(){if(!notesIsDirty())return 'ok';
  const c=await dialog('Save this note first?',{yes:'Save',no:'Cancel',other:{label:"Don't save",value:'discard'}});
  if(c===null)return 'cancel';if(c==='discard')return 'discard';
@@ -1203,7 +1230,7 @@ $('nSearch').oninput=()=>notesList();
 function notesEdit(){const e=$('nEdit');const n=N.cur;
  if(!n){e.innerHTML='<div class="nempty">'+(N.notes.length?'Pick a note on the left, or click New note (or press Record).':'Click New note to type one, or press Record and talk. Typd writes your words here. Press Stop when you\'re done.')+'</div>';return}
  e.innerHTML='<input id="nTitle" aria-label="Title"><div class="sm" id="nWhen"></div><textarea id="nText" aria-label="Note text"></textarea><div class="nrow"><button type="button" id="nSave">Save</button><button type="button" id="nOpen">Open file</button><button type="button" id="nFind">Show in Finder</button><span style="flex:1"></span><button type="button" class="ndel" id="nDel"><span class="bi" data-ic="trash" data-s="13"></span> Delete</button></div>';
- $('nTitle').value=n.title||'';$('nText').value=n.text||'';
+ N.dirty=false;$('nTitle').value=n.title||'';$('nText').value=n.text||'';$('nTitle').oninput=$('nText').oninput=()=>{N.dirty=true};
  $('nWhen').textContent=ndate(n.created)+(n.updated&&n.updated-n.created>5?' · edited '+ndate(n.updated):'')+(n.audioSeconds?' · '+Math.round(n.audioSeconds)+' s recording':'');
  e.querySelectorAll('.bi').forEach(x=>{x.innerHTML=IC(x.dataset.ic,+x.dataset.s||18)});
  $('nSave').onclick=()=>notesSaveIfChanged(true);
@@ -1225,7 +1252,7 @@ async function notesSaveIfChanged(force,keepOpen){const n=N.cur;if(!n||!$('nTitl
  nState((r&&r.err)||'Could not save.');return false}
 async function notesNew(){if(N.busy||N.rec){nState('Stop recording first, then start a new note.');return}
  const a=await notesAskIfDirty();if(a==='cancel')return;
- N.cur={_draft:true,title:'',text:'',created:Date.now()/1000};$('nSearch').value='';nState('');
+ N.dirty=false;N.cur={_draft:true,title:'',text:'',created:Date.now()/1000};$('nSearch').value='';nState('');
  notesList();notesEdit();if($('nTitle'))$('nTitle').focus()}
 $('nNew').onclick=()=>notesNew();
 $('nRec').onclick=async()=>{if(N.busy)return;
@@ -1633,14 +1660,17 @@ function talkBump(why){TALK.changed=performance.now();TALK.why=why;TALK.heard=tr
 function talkSet(st,extra){TALK.state=st;TALK.log.push({state:st,ms:Math.round(performance.now()-TALK.t0),...(extra||{})});
  const bar=$('talkBar'),b=$('talk');b.classList.toggle('on',st!=='off');b.title=st==='off'?'Talk: a hands-free spoken conversation':'Stop talking (or say “stop”)';
  bar.hidden=st==='off';bar.dataset.state=st;
- $('talkState').textContent={listening:'Listening…',thinking:'Thinking…',speaking:'Speaking…',starting:'Starting…'}[st]||'';
- $('talkHeard').textContent=st==='listening'?(TALK.text||'Go ahead, I’m listening. Say “stop” to end.'):st==='thinking'?'“'+(TALK.last||TALK.text||'')+'”':'';
+ $('talkState').textContent={listening:'Listening…',thinking:'Thinking…',speaking:'Speaking…',starting:'Starting…',error:'Can’t listen'}[st]||'';
+ $('talkHeard').textContent=st==='listening'?(TALK.text||'Go ahead, I’m listening. Say “stop” to end.'):st==='thinking'?'“'+(TALK.last||TALK.text||'')+'”':st==='error'?(extra&&extra.error)||'Talk couldn’t start the Mac’s speech recognizer. Click Stop talking, then Talk again.':'';
+ talkLiveShow(st==='listening'?TALK.text:'');
  $('mic').disabled=st!=='off'}
 window.__talk=ev=>{if(!TALK.on||TALK.state!=='listening')return;if(ev.session&&ev.session!==TALK.session)return;
  // Apple end-of-speech / isFinal is ignored. Only Switchboard's silence timer ends the turn.
  if(ev.voiced){talkBump('energy');return}
  if(ev.endOfSpeech){talkLog({event:'native-endOfSpeech-ignored',text:TALK.text});return}
- const txt=String(ev.text||'').trim();if(txt&&txt!==TALK.text){TALK.text=txt;TALK.partials.push({ms:Math.round(performance.now()-TALK.t0),text:txt});talkBump('partial');talkLog({event:'partial',text:txt});$('talkHeard').textContent=txt}};
+ const txt=String(ev.text||'').trim();if(txt&&txt!==TALK.text){TALK.text=txt;TALK.partials.push({ms:Math.round(performance.now()-TALK.t0),text:txt});talkBump('partial');talkLog({event:'partial',text:txt});$('talkHeard').textContent=txt;talkLiveShow(txt)}};
+function talkLiveShow(text){const el=$('talkLive');if(!el)return;const show=!!text&&TALK.on&&TALK.state==='listening';el.hidden=!show;el.textContent=show?text:'';}
+
 async function talkListen(){if(!TALK.on)return;
  TALK.gen=(TALK.gen||0)+1;
  try{const v=await act('prefsGet','',{key:'talkPatient'});S.talkPatient=!!(v&&v.value===true)}catch{}
@@ -1649,7 +1679,7 @@ async function talkListen(){if(!TALK.on)return;
  const file=(S.talkFiles||[]).shift()||'';
  talkLog({event:'listen',pauseMs:TALK.silenceMs,patient:!!S.talkPatient,file,newChat:!(S.chat&&S.chat.messages&&S.chat.messages.length)});
  const r=await act('talkStart','',{file,pause:TALK.silenceMs/1000});
- if(!r||!r.ok){talkEnd((r&&r.error)||'Listening did not start.');return}
+ if(!r||!r.ok){const msg=(r&&r.error)||'Talk couldn’t start the Mac’s speech recognizer. Click Stop talking, then Talk again.';talkLog({event:'start-failed',error:msg});talkSet('error',{error:msg});status(msg);return}
  TALK.session=r.session;clearInterval(TALK.timer);
  TALK.timer=setInterval(()=>{if(!TALK.on||TALK.state!=='listening')return;if(TALK.heard&&TALK.changed&&performance.now()-TALK.changed>TALK.silenceMs)talkHeard('silence')},200)}
 async function talkHeard(reason){const gen=TALK.gen;clearInterval(TALK.timer);const idle=TALK.changed?Math.round(performance.now()-TALK.changed):0;

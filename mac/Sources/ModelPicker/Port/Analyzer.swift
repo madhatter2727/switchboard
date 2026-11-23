@@ -13,19 +13,57 @@ final class LiveTranscriber: @unchecked Sendable {
     private var finalText = ""
     private(set) var buffers = 0
 
+    /// Keep the speech locale reserved for the life of this process so a second Talk
+    /// in the same window can reuse it (en_US vs en-US is treated as the same).
+    private static var heldLocale: Locale?
+    static func normLocale(_ id: String) -> String { id.lowercased().replacingOccurrences(of: "-", with: "_") }
+    static func sameLocale(_ a: Locale, _ b: Locale) -> Bool {
+        let x = normLocale(a.identifier), y = normLocale(b.identifier)
+        return x == y || x.hasPrefix(y + "_") || y.hasPrefix(x + "_")
+    }
+
     static func makeTranscriber() async throws -> SpeechTranscriber {
-        let loc = await SpeechTranscriber.supportedLocale(equivalentTo: Locale.current) ?? Locale(identifier: "en-US")
-        let t = SpeechTranscriber(locale: loc, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
-        // The speech model is shared by the system, but each app must reserve its language first.
-        if !(await AssetInventory.reservedLocales).contains(where: { $0.identifier == loc.identifier }) {
-            do { let ok = try await AssetInventory.reserve(locale: loc); SpeechInput.log("analyzer: reserve \(loc.identifier) -> \(ok)") } catch { SpeechInput.log("analyzer: reserve error \(error)") }
+        var loc = await SpeechTranscriber.supportedLocale(equivalentTo: Locale.current) ?? Locale(identifier: "en-US")
+        if let held = heldLocale, sameLocale(held, loc) { loc = held }
+        if let reserved = (await AssetInventory.reservedLocales).first(where: { sameLocale($0, loc) }) {
+            loc = reserved
+            heldLocale = reserved
+            SpeechInput.log("analyzer: reusing reserved locale \(reserved.identifier)")
+            TalkLog.line(["event": "speech-reserve", "action": "reuse", "locale": reserved.identifier])
+        } else {
+            var ok = false
+            for attempt in 1...2 {
+                do {
+                    ok = try await AssetInventory.reserve(locale: loc)
+                    SpeechInput.log("analyzer: reserve \(loc.identifier) try \(attempt) -> \(ok)")
+                    TalkLog.line(["event": "speech-reserve", "action": "reserve", "locale": loc.identifier, "ok": ok, "try": attempt])
+                } catch {
+                    SpeechInput.log("analyzer: reserve error \(error)")
+                    TalkLog.line(["event": "speech-reserve", "action": "error", "locale": loc.identifier, "error": "\(error)"])
+                }
+                if ok { heldLocale = loc; break }
+                if let reserved = (await AssetInventory.reservedLocales).first(where: { sameLocale($0, loc) }) {
+                    loc = reserved; heldLocale = reserved; ok = true
+                    SpeechInput.log("analyzer: found reserved locale after a failed reserve (\(reserved.identifier))")
+                    break
+                }
+                try? await Task.sleep(nanoseconds: 400_000_000)
+            }
+            if !ok {
+                // Never download a speech model. A failed reserve used to look like
+                // "not installed" and then hang on downloadAndInstall.
+                throw NSError(domain: "ModelPicker", code: 4, userInfo: [NSLocalizedDescriptionKey: "Talk couldn't start the Mac's speech recognizer. Click Stop talking, then Talk again."])
+            }
         }
+        let t = SpeechTranscriber(locale: loc, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
         let st = await AssetInventory.status(forModules: [t])
         SpeechInput.log("analyzer: locale \(loc.identifier) asset status \(st)")
+        TalkLog.line(["event": "speech-status", "locale": loc.identifier, "status": "\(st)"])
         if st == .unsupported { throw NSError(domain: "ModelPicker", code: 3, userInfo: [NSLocalizedDescriptionKey: "On-device speech isn't supported for \(loc.identifier)."]) }
-        if st != .installed, let req = try await AssetInventory.assetInstallationRequest(supporting: [t]) {
-            SpeechInput.log("analyzer: downloading speech model for \(loc.identifier)…")
-            try await req.downloadAndInstall()
+        // If the system says anything other than installed after a successful reserve,
+        // still try to listen. Do not download.
+        if st != .installed {
+            SpeechInput.log("analyzer: status \(st) after reserve; not downloading, trying anyway")
         }
         return t
     }

@@ -13,7 +13,9 @@ T('Open Switchboard and look at the left side. Your saved chats are at the top, 
 '<li>A picture attached → a model that can see pictures (usually LFM3-VL first).</li>'+
 '<li>A 3D scene (“make a 3D scene of…”) → the 3D Coder.</li>'+
 '<li>Code or “build an app” → Bonsai 9B.</li>'+
-'<li>Files, calendar, reminders, or making a spreadsheet, PDF, or slideshow → the newest Raptor, with tools turned on.</li>'+
+'<li>A short list, short note, or short document from what you typed → Bonsai 4B (a small, fast model with tools). If you say “doc” or “document,” it saves a Word file (.docx) that Pages can open, unless you asked for plain text.</li>'+
+'<li>A longer report, something that needs web research, a summary of your files, or analysis → the newest Raptor, with tools. Files, calendar, reminders, or making a spreadsheet, PDF, or slideshow also go to Raptor.</li>'+
+
 '<li>News, “look up,” “this week,” weather, or a web link → the newest Raptor, with web search.</li>'+
 '<li>A short, plain hello with no files → sometimes Apple’s built-in model.</li>'+
 '<li>Anything else → Bonsai 4B, the usual quick-chat pick.</li>'+
@@ -50,7 +52,7 @@ T('Click in the box that says “Ask anything…”. Type a short sentence, pres
 T('Click the round mic next to the message box, say a short sentence, click the mic again, and read the words in the box before you press Send.')},
 {id:'notes',title:'Notes',html:
 '<p>The <b>Notes</b> button (just under New chat) opens Switchboard’s own notes. They stay on this Mac, and they are separate from the Bark Voice Notes app.</p>'+
-'<p>Click <b>New note</b> at the top to start a blank note, type it, and press <b>Save</b>. After you save, the editor goes blank, ready for the next note, and the saved note appears in the list on the left. Click a saved note to open it and edit it; Save updates that note (it does not make a second copy) and then clears the editor again. If you start a new note (or switch notes) with unsaved words, Switchboard asks “Save this note first?” — Save, Don’t save, or Cancel.</p>'+
+'<p>Click <b>New note</b> at the top to start a blank note, type it, and press <b>Save</b>. After you save, the editor goes blank, ready for the next note, and the saved note appears in the list on the left. Click a saved note to open it and edit it; Save updates that note (it does not make a second copy) and then clears the editor again. If you have typed or changed anything that is not saved, clicking New note (or another note) asks “Save this note first?” — Save, Don’t save, or Cancel. If the open note is unchanged, it does not ask.</p>'+
 '<p>Or press <b>Record</b>, talk, then press <b>Stop</b>. Typd writes your words into the note. The title is the first few words; you can change it. Newest notes appear first. The search box finds words in titles and text. Click a note to edit it, then press Save.</p>'+
 '<p><b>Open file</b> and <b>Show in Finder</b> open the readable copy of that note. <b>Delete</b> always asks first.</p>'+
 '<p>At the bottom you can <b>Ask about my notes</b> — for example, “what do I need to buy?” Switchboard answers from your notes only, and it names the note it used.</p>'+
@@ -62,10 +64,10 @@ T('Click Notes, then New note. Type a short shopping line, press Save, and check
 T('After any reply, click Read aloud. Then open Settings, try a different voice with Play sample, and try a faster speed if you like.')},
 {id:'talk',title:'Talk mode',html:
 '<p>The <b>Talk</b> button starts a hands-free spoken conversation: you talk, Switchboard listens, then it answers out loud with the Read aloud voice. It uses the Mac’s own speech recognizer, so nothing is sent to the internet. Talk mode does not use Typd.</p>'+
-'<p>A bar shows whether Switchboard is <b>Listening</b>, <b>Thinking</b>, or <b>Speaking</b>.</p>'+
+'<p>A bar under the chat shows whether Switchboard is <b>Listening</b>, <b>Thinking</b>, or <b>Speaking</b>. While you talk, your words appear in that bar and in a preview just above the message box, so you can see that it is hearing you.</p>'+
 '<p>When you pause, Switchboard waits about <b>2 seconds</b> of quiet before it starts answering. The wait restarts if you say another word, or make a sound like “um.” If it jumps in too soon, open Settings → Talk mode and turn on <b>Patient</b>. That lengthens the wait to about <b>3.5 seconds</b>. The choice is remembered, including in a new chat.</p>'+
 '<p>Little fillers (“um,” “uh,” “er,” and “like” when it is just a filler) are taken out before the message is sent, and self-corrections like “a grocery list, no, a Thanksgiving list” become the corrected words. You will see those cleaned words as your message in the chat.</p>'+
-'<p>Say <b>“stop”</b>, or click <b>Stop talking</b>, to end Talk mode.</p>'+
+'<p>Say <b>“stop”</b>, or click <b>Stop talking</b>, to end Talk mode. If listening does not start, the bar will say so; click Stop talking, then Talk again.</p>'+
 T('Click Talk, say a short question, then pause. Wait for the spoken answer. If it cuts you off, turn on Patient in Settings and try again. Say “stop” when you are done.')},
 {id:'web',title:'Search the web, and Sources',html:
 '<p>Turn on <b>Search the web</b> at the top of the window when you want a model to look something up before it answers. You can also just ask Auto about the news, the weather, “this week,” or “look up…,” or paste a link — Auto will send that chat to Raptor and use the web.</p>'+
@@ -93,7 +95,7 @@ T('Click the camera button (or paste a photo), type “What’s in this picture?
 T('Click the paperclip, attach a PDF from your Desktop, and ask “What is this about?” For a scanned PDF, click Read pages on the chip first.')},
 {id:'make',title:'Making and changing things',html:
 '<p>With a model that can use <b>tools</b> (and <b>Agent mode</b> on — Auto turns this on for files, calendar, and reminders), you can ask Switchboard to:</p><ul>'+
-'<li>Make a text file, a spreadsheet (opens in Numbers or Excel), a PDF, or a slideshow (opens in Keynote or PowerPoint)</li>'+
+'<li>Make a document (a Word .docx that Pages can open, unless you asked for plain text), a spreadsheet (opens in Numbers or Excel), a PDF, or a slideshow (opens in Keynote or PowerPoint)</li>'+
 '<li>Add a reminder or a calendar event</li>'+
 '<li>Move or rename a file, or move something to the Trash</li>'+
 '</ul>'+
