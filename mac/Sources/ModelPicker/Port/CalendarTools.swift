@@ -138,13 +138,35 @@ enum CalendarTools {
         } catch {
             return fail(action, "Couldn't add the event: \(error.localizedDescription)")
         }
+        guard let ident = event.eventIdentifier, !ident.isEmpty else {
+            try? store.remove(event, span: .thisEvent, commit: true)
+            return fail(action, "The event was added but I could not get its id, so I removed it. Nothing was kept.")
+        }
+        let steps = [UndoStep(op: "deleteCalendarEvent", from: nil, to: nil, path: ident)]
+        guard let id = UndoLog.record(kind: "calendarEvent", summary: "Add event “\(title)”", steps: steps) else {
+            try? store.remove(event, span: .thisEvent, commit: true)
+            return fail(action, "Could not save the undo log, so I did not keep the event. Nothing was added.")
+        }
         var done = action
         done.phase = .done
-        done.itemIdentifier = event.eventIdentifier
+        done.undoID = id
+        done.itemIdentifier = ident
         let whereName = calendar.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let place = whereName.isEmpty ? "your calendar" : whereName
-        done.resultText = "Added “\(title)” to \(place)."
+        done.resultText = "DONE: added “\(title)” to \(place). Tell the user it is done. They have Undo and Open in Calendar under the reply. They can say \"undo\" to remove this event."
         return done
+    }
+
+    /// Undo helper: delete the event we added, by its EventKit eventIdentifier. If she edited it since, that same event is still removed — nothing else.
+    static func undo(identifier: String) -> String? {
+        guard !identifier.isEmpty else { return "The undo record is missing the event id." }
+        guard let event = store.event(withIdentifier: identifier) else { return nil }
+        do {
+            try store.remove(event, span: .thisEvent, commit: true)
+            return nil
+        } catch {
+            return "Couldn't remove the event: \(error.localizedDescription)"
+        }
     }
 
     nonisolated static func window(_ span: CalendarSpan, now: Date = Date()) -> (Date, Date) {

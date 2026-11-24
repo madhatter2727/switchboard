@@ -110,6 +110,9 @@ enum UndoLog {
         case "deleteReminder":
             guard let path = step.path else { return "The undo record is missing the reminder id." }
             return MainActor.assumeIsolated { ReminderWrite.undo(identifier: path, createdListId: step.to) }
+        case "deleteCalendarEvent":
+            guard let path = step.path else { return "The undo record is missing the event id." }
+            return MainActor.assumeIsolated { CalendarTools.undo(identifier: path) }
         default:
             return "Unknown undo step \(step.op)."
         }
