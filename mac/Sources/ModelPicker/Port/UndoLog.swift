@@ -10,6 +10,8 @@ struct UndoStep: Codable, Equatable {
     var from: String?
     var to: String?
     var path: String?
+    /// Extra ids and times for calendar undo (JSON). Older log entries omit this.
+    var meta: String? = nil
 }
 
 struct UndoEntry: Codable, Equatable, Identifiable {
@@ -111,8 +113,8 @@ enum UndoLog {
             guard let path = step.path else { return "The undo record is missing the reminder id." }
             return MainActor.assumeIsolated { ReminderWrite.undo(identifier: path, createdListId: step.to) }
         case "deleteCalendarEvent":
-            guard let path = step.path else { return "The undo record is missing the event id." }
-            return MainActor.assumeIsolated { CalendarTools.undo(identifier: path) }
+            guard let path = step.path, !path.isEmpty else { return "The undo record is missing the event id." }
+            return MainActor.assumeIsolated { CalendarTools.undo(identifier: path, itemId: step.from, externalId: step.to, meta: step.meta) }
         default:
             return "Unknown undo step \(step.op)."
         }

@@ -138,13 +138,38 @@ enum CalendarTools {
         } catch {
             return fail(action, "Couldn't add the event: \(error.localizedDescription)")
         }
-        guard let ident = event.eventIdentifier, !ident.isEmpty else {
+        store.refreshSourcesIfNecessary()
+        var saved = event
+        if let ident = event.eventIdentifier, let reloaded = store.event(withIdentifier: ident) {
+            saved = reloaded
+        }
+        guard let ident = saved.eventIdentifier, !ident.isEmpty else {
             try? store.remove(event, span: .thisEvent, commit: true)
             return fail(action, "The event was added but I could not get its id, so I removed it. Nothing was kept.")
         }
-        let steps = [UndoStep(op: "deleteCalendarEvent", from: nil, to: nil, path: ident)]
+        let itemId = saved.calendarItemIdentifier
+        let externalId = saved.calendarItemExternalIdentifier
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        iso.timeZone = .current
+        let metaDict: [String: String] = [
+            "title": title,
+            "start": iso.string(from: start),
+            "end": iso.string(from: end),
+            "calendarId": calendar.calendarIdentifier,
+            "itemId": itemId,
+            "externalId": externalId ?? ""
+        ]
+        let meta = (try? JSONSerialization.data(withJSONObject: metaDict)).flatMap { String(data: $0, encoding: .utf8) }
+        let steps = [UndoStep(
+            op: "deleteCalendarEvent",
+            from: itemId.isEmpty ? nil : itemId,
+            to: (externalId?.isEmpty == false) ? externalId : nil,
+            path: ident,
+            meta: meta
+        )]
         guard let id = UndoLog.record(kind: "calendarEvent", summary: "Add event “\(title)”", steps: steps) else {
-            try? store.remove(event, span: .thisEvent, commit: true)
+            try? store.remove(saved, span: .thisEvent, commit: true)
             return fail(action, "Could not save the undo log, so I did not keep the event. Nothing was added.")
         }
         var done = action
@@ -157,15 +182,86 @@ enum CalendarTools {
         return done
     }
 
-    /// Undo helper: delete the event we added, by its EventKit eventIdentifier. If she edited it since, that same event is still removed — nothing else.
-    static func undo(identifier: String) -> String? {
+    /// Undo helper: delete the event we added. Tries every EventKit id we stored. If she edited it since, that same event is still removed — nothing else. Not finding it by id is an error, not a quiet success, and we never delete a different event just because the title and time match.
+    static func undo(identifier: String, itemId: String? = nil, externalId: String? = nil, meta: String? = nil) -> String? {
         guard !identifier.isEmpty else { return "The undo record is missing the event id." }
-        guard let event = store.event(withIdentifier: identifier) else { return nil }
-        do {
-            try store.remove(event, span: .thisEvent, commit: true)
+        store.refreshSourcesIfNecessary()
+        if let event = findEvent(eventId: identifier, itemId: itemId, externalId: externalId, meta: meta) {
+            let usedId = event.eventIdentifier
+            do {
+                try store.remove(event, span: .thisEvent, commit: true)
+            } catch {
+                return "Couldn't remove the event: \(error.localizedDescription)"
+            }
+            store.refreshSourcesIfNecessary()
+            if let usedId, store.event(withIdentifier: usedId) != nil {
+                return "The event is still on the calendar after I tried to remove it. You can delete it in the Calendar app."
+            }
             return nil
-        } catch {
-            return "Couldn't remove the event: \(error.localizedDescription)"
+        }
+        if let meta {
+            let n = uniqueMatchCount(meta)
+            if n > 1 {
+                return "I couldn't find the exact event I added, and more than one event has that title and time, so I didn't change anything. You can delete the right one in the Calendar app."
+            }
+            if n == 1 {
+                return "I couldn't find the exact event I added. There is still an event with that title and time, but it is not the one I recorded, so I left it alone. You can delete it in the Calendar app if it is the one you meant."
+            }
+        }
+        return "I couldn't find that event on the calendar, so I didn't change anything. You can delete it in the Calendar app."
+    }
+
+    private static func findEvent(eventId: String, itemId: String?, externalId: String?, meta: String?) -> EKEvent? {
+        if let ev = store.event(withIdentifier: eventId) { return ev }
+        let itemKeys = [itemId, eventId].compactMap { $0 }.filter { !$0.isEmpty }
+        for key in itemKeys {
+            if let ev = store.calendarItem(withIdentifier: key) as? EKEvent { return ev }
+        }
+        let extKeys = [externalId, eventId].compactMap { $0 }.filter { !$0.isEmpty }
+        for key in extKeys {
+            let items = store.calendarItems(withExternalIdentifier: key).compactMap { $0 as? EKEvent }
+            if items.count == 1 { return items[0] }
+        }
+        // Never fall back to title+time. A second event with the same title and
+        // dates (Tara’s 8:54 Disney trip vs the earlier 5:23 one) would look like
+        // a unique match and Undo would delete the wrong event.
+        return nil
+    }
+
+    private static func uniqueMatchCount(_ raw: String) -> Int {
+        guard let parsed = parseUndoMeta(raw) else { return 0 }
+        return eventsMatching(parsed).count
+    }
+
+    private static func parseUndoMeta(_ raw: String) -> (title: String, start: Date, end: Date, calendarId: String)? {
+        guard let data = raw.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: String] else { return nil }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        iso.timeZone = .current
+        guard let title = obj["title"], !title.isEmpty,
+              let startRaw = obj["start"], let start = iso.date(from: startRaw),
+              let endRaw = obj["end"], let end = iso.date(from: endRaw) else { return nil }
+        return (title, start, end, obj["calendarId"] ?? "")
+    }
+
+    private static func eventsMatching(_ meta: (title: String, start: Date, end: Date, calendarId: String)) -> [EKEvent] {
+        let cal = Calendar.current
+        let from = cal.date(byAdding: .day, value: -1, to: meta.start) ?? meta.start
+        let to = cal.date(byAdding: .day, value: 1, to: meta.end) ?? meta.end
+        let calendars: [EKCalendar]?
+        if !meta.calendarId.isEmpty, let only = store.calendar(withIdentifier: meta.calendarId) {
+            calendars = [only]
+        } else {
+            calendars = nil
+        }
+        let pred = store.predicateForEvents(withStart: from, end: to, calendars: calendars)
+        let title = meta.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return store.events(matching: pred).filter { ev in
+            ev.status != .canceled
+            && (ev.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(title) == .orderedSame
+            && abs(ev.startDate.timeIntervalSince(meta.start)) < 60
+            && abs(ev.endDate.timeIntervalSince(meta.end)) < 60
         }
     }
 

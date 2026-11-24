@@ -127,7 +127,11 @@ enum PortTools {
         case "iworkPermission":
             return ["ok": true, "key": IWorkRead.permission(bundle: "com.apple.iWork.Keynote"), "numbers": IWorkRead.permission(bundle: "com.apple.iWork.Numbers")]
         case "undoLast":
-            let r = mainSync { UndoLog.undoLast() }
+            let idStr = (d["id"] as? String) ?? (d["undoId"] as? String) ?? ""
+            let r = mainSync { () -> UndoOutcome in
+                if let id = UUID(uuidString: idStr) { return UndoLog.undo(id: id) }
+                return UndoLog.undoLast()
+            }
             return ["ok": r.ok, "text": r.message]
         case "undoInfo": return ["has": mainSync { UndoLog.hasEntries }]
         case "preroute":
