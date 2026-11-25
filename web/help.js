@@ -28,7 +28,7 @@ T('Click <b>New chat</b> and leave Auto selected. Type a short hello and send it
 '<tr><td><b>Auto</b></td><td>Switchboard picks for you (see the previous section). This is not itself a model.</td><td>—</td><td>—</td></tr>'+
 '<tr><td><b>Bonsai 4B</b></td><td>Everyday quick chat. Auto’s usual pick.</td><td>Yes</td><td>Yes, when Agent mode is on</td></tr>'+
 '<tr><td><b>Bonsai 9B</b></td><td>Writing or fixing code. Auto’s coding pick.</td><td>Yes</td><td>Yes, when Agent mode is on</td></tr>'+
-'<tr><td><b>Bonsai 2.5 27B (Ternary)</b></td><td>A bigger Bonsai you pick yourself. Auto never picks it. The first answer after it wakes up is slower, and it uses more memory on this 16 GB Mac.</td><td>Yes</td><td>Chat only for now (tools not tested yet)</td></tr>'+
+'<tr><td><b>Bonsai 2.5 27B (Ternary)</b></td><td>A bigger Bonsai you pick yourself. Auto never picks it. The first answer after it wakes up is slower, and it uses more memory on this 16 GB Mac. Agent mode starts on, so it can use the same tools as the other Bonsais (files, calendar, reminders, the web, making a PDF or spreadsheet).</td><td>Yes</td><td>Yes, when Agent mode is on (it starts on)</td></tr>'+
 '<tr><td><b>LFM3-VL</b></td><td>Looking at pictures. Auto’s first choice when you attach a photo.</td><td>Yes</td><td>Chat only</td></tr>'+
 '<tr><td><b>LFM3 1.7B</b></td><td>Long documents, and questions about a file Switchboard has already read.</td><td>No</td><td>Chat only</td></tr>'+
 '<tr><td><b>3D Coder</b></td><td>A 3D scene you can preview in the chat.</td><td>No</td><td>Chat only</td></tr>'+

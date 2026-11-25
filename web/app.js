@@ -32,7 +32,7 @@ const up=(e,m)=>UPSTREAM[e]||m;
 const HIDDEN_ENGINES=new Set(['lmstudio','magnitude','ollama','spark','bonsai27b']);
 const HIDDEN_MODELS=/^(?:qwen3\.5-9b-heretic-mlx-mxfp4|spark-x2\.5-4b-mlx-4bit|bonsai-2-27b-jang-crack-1\.75bit|qwen2\.5-1\.5b-instruct-4bit|bark_mlx_fp16)$/i;
 const MANUAL_ONLY_RX=/^qwen3\.5-9b-mlx-4bit$/i; // Nov 2 (Tara): Osaurus Qwen3.5 9B, picked by hand only; sees pictures and can use the file/folder tools; never chosen by Auto
-const isAgent=m=>!/3d-coder/i.test(m)&&((BIGBRAIN_AGENT&&/gemma-4-26b-a4b/i.test(m||''))||MANUAL_ONLY_RX.test(m||'')||/raptor|spark|bonsai-2-(4b|9b|27b)|twil|ornith/i.test(m)); // Nov 13 (Tara): TwIL (twil-8b-mlx-4bit) and Ornith (ornith-1.5-9b-mlx-4bit) are agent-capable too. badge = passed >=4 of 5 in bench/. Nov 1: 3d-coder is chat only. Nov 2: the Ollama/Magnitude models were removed from disk, so their names are gone here
+const isAgent=m=>!/3d-coder/i.test(m)&&((BIGBRAIN_AGENT&&/gemma-4-26b-a4b/i.test(m||''))||MANUAL_ONLY_RX.test(m||'')||/raptor|spark|bonsai-2-(4b|9b|27b)|bonsai-2\.5-27b|twil|ornith/i.test(m)); // Nov 13 (Tara): TwIL and Ornith are agent-capable too. Nov 25: Ternary Bonsai 2.5 27B uses the same tools, Agent mode on by default like the other Bonsais
 const isEmbed=m=>/embed/i.test(m)||m==='foundation';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -64,7 +64,8 @@ const thinkOff=(eid,body)=>{if(eid==='bigbrain'){delete body.reasoning_effort;de
 function ctxFor(eid,m){m=m||'';if(eid==='ollama')return 65536;if(eid==='bonsai4b'||eid==='bonsai9b')return 65536;
  if(eid==='bigbrain')return 16384; // Nov 13: TurboFieldfareServer default --max-context
  if(eid==='lfm3text')return 114688;if(eid==='lfm3vl'||eid==='little3d')return 32768; // LFM3: llama-server -c 114688 (text) / 32768 (VL); Nov 1: little3d --ctx-size 32768
- if(eid==='bonsai25'||eid==='bonsai27b'||/27b/i.test(m))return 16384;if(eid==='osaurus'||eid==='spark')return 32768;return 8192}
+ if(eid==='bonsai25')return 32768; // Nov 25: 32K for tool/agent prompts on the 16 GB Air (was 16K when chat-only)
+ if(eid==='bonsai27b'||/27b/i.test(m))return 16384;if(eid==='osaurus'||eid==='spark')return 32768;return 8192}
 const tok=x=>Math.ceil((typeof x==='string'?x.length:JSON.stringify(x).replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]+/g,'#'.repeat(S.sel&&S.sel.e==='lfm3vl'?12000:2400)).length)/3); // a picture counts as ~800 tokens (LFM3-VL: ~4,000 at full size), not its base64 size
 const OUT_RESERVE=4096,TOOL_SCHEMA=2900; // Nov 13: +2 web tools
 function roomChars(eid,m,msgs){return Math.max(2000,(ctxFor(eid,m)-OUT_RESERVE-TOOL_SCHEMA-tok(msgs))*3)}
@@ -639,6 +640,12 @@ function addStep(st){const c=$('chat');if(c.querySelector('.empty'))c.innerHTML=
 function parseTextCalls(content){ // small models sometimes print the call as JSON text
  try{const t=content.trim();const o=JSON.parse(t.replace(/^```(json)?|```$/g,'').trim());const arr=Array.isArray(o)?o:o.tool_calls||[o];
   return arr.map((x,i)=>{const f=x.function||x;const n=f.name||x.tool;if(!n||!TOOLS.find(t=>t.function.name===n))return null;let a=f.arguments??f.parameters??{};return{id:'t'+i,type:'function',function:{name:n,arguments:typeof a==='string'?a:JSON.stringify(a)}}}).filter(Boolean)}catch{return[]}}
+// Nov 25: Qwen/Bonsai 2.5 official tool format, if the server leaves it in the text instead of tool_calls
+function parseQwenCalls(content){
+ const out=[];const re=/<tool_call>\s*<function=([^>\s]+)>([\s\S]*?)<\/function>\s*<\/tool_call>/gi;let m,i=0;
+ while((m=re.exec(content||''))){const n=m[1];if(!TOOLS.find(t=>t.function.name===n))continue;const args={};const pre=/<parameter=([^>\s]+)>\s*([\s\S]*?)\s*<\/parameter>/gi;let p;
+ while((p=pre.exec(m[2]||'')))args[p[1]]=p[2];out.push({id:'q'+(i++),type:'function',function:{name:n,arguments:JSON.stringify(args)}})}
+ return out}
 function histWithTools(msgs){const out=[];msgs.forEach((m,i)=>{
   if(m.role==='user'||m.role==='assistant'){out.push({role:m.role,content:imgMsg(m,apiText(m)+(m.role==='user'&&m.note?'\n\n'+m.note:''))});return}
   if(m.role==='step'&&m.call){out.push({role:'assistant',content:m.call.content,tool_calls:m.call.tool_calls})} // Nov 13 (M5): the model's own tool-call message, word for word
@@ -709,6 +716,7 @@ async function sendAgent(text){
    let msg;try{msg=JSON.parse(r.body).choices[0].message}catch{final='I could not read the model reply.';break}
    let calls=msg.tool_calls||[];let content=msg.content||'';
    if(!calls.length&&content){const tc=parseTextCalls(content);if(tc.length){calls=tc;content=''}}
+   if(!calls.length&&content){const tc=parseQwenCalls(content);if(tc.length){calls=tc;content=''}}
    if(!calls.length&&!content.trim()&&step>0&&!S.nudged){S.nudged=true;api.push({role:'user',content:'(Answer my request now in plain words, using the tool results above.)'});continue} // some models (Gemma 4 on Ollama 0.30) stop with an empty reply right after a tool result
    if(!calls.length&&step===0&&!S.macNudged&&(MAC_RX.test(text)||URL_RX.test(text))){S.macNudged=true;api.push({role:'assistant',content:content||''});api.push({role:'user',content:MAC_RX.test(text)?'(Please actually check this on my Mac with the right tool; do not guess.)':'(Please read that link with read_web_page first.)'});continue} // Nov 13: one retry
    if(!calls.length){final=content||'(no answer came back)';break}

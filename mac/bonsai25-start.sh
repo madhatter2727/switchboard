@@ -10,8 +10,11 @@ PORT=8126
 mkdir -p "$DIR"
 VIS=()
 [ -f "$MMPROJ" ] && VIS=(--mmproj "$MMPROJ")
-# 16384 context: this is a ~7.3 GB model on a 16 GB Air (same window as the older Bonsai 2 27B).
+# 32768 context: agent/tool prompts are long; the model itself allows far more (262K).
+# 16K was tight for tools. 32K is a middle path on this 16 GB Air (4B/9B use 64K; this 27B is heavier).
+# --jinja is the default on this Prism build and is required for the model's tool-call template.
+# --no-reasoning-preserve saves tokens (the server would otherwise keep "thinking" text).
 DYLD_LIBRARY_PATH="$BIN" nohup /usr/bin/perl -e 'use POSIX;setsid();exec @ARGV' \
-  "$BIN/llama-server" -m "$MODEL" -a bonsai-2.5-27b -ngl 99 -fa on -c 16384 -np 1 -ctk q8_0 -ctv q8_0 \
-  --host 127.0.0.1 --port "$PORT" "${VIS[@]}" > "$DIR/server.log" 2>&1 &
+  "$BIN/llama-server" -m "$MODEL" -a bonsai-2.5-27b -ngl 99 -fa on -c 32768 -np 1 -ctk q8_0 -ctv q8_0 \
+  --jinja --no-reasoning-preserve --host 127.0.0.1 --port "$PORT" "${VIS[@]}" > "$DIR/server.log" 2>&1 &
 echo $! > "$DIR/server.pid"
