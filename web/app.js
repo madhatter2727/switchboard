@@ -9,6 +9,7 @@ const ENGINES=[
  {id:'magnitude',name:'Magnitude (fast)',base:'http://127.0.0.1:10100/inference/v1'},
  {id:'bonsai4b',name:'Bonsai 2 4B (Prism)',base:'http://127.0.0.1:8097/v1'},
  {id:'bonsai9b',name:'Bonsai 2 9B (Prism)',base:'http://127.0.0.1:8098/v1'},
+ {id:'bonsai25',name:'Bonsai 2.5 27B (Ternary)',base:'http://127.0.0.1:8126/v1'}, // Nov 25: Prism PQ2_0 GGUF already on disk; hand-pick only (Auto never picks it); sees pictures; started on pick, stops after 15 min idle
  {id:'spark',name:'Spark X2.5 4B',base:'http://127.0.0.1:8095/v1'},
  {id:'bonsai27b',name:'Bonsai 2 27B (big: ~9 GB memory)',base:'http://127.0.0.1:8096/v1'},
  {id:'lfm3text',name:'LFM3 1.7B (Liquid AI)',base:'http://127.0.0.1:8110/v1'}, // Oct 28: own llama.cpp copy; started only when picked; thinking off; long documents up to ~100K tokens
@@ -18,8 +19,8 @@ const ENGINES=[
  {id:'apple',name:'Apple (built-in)',base:'http://127.0.0.1:8100/v1'}, // Apple's on-device model via Apple Brain; Auto uses it only for plain, short chat (see appleCheck)
 ];
 const S={collapsed:new Set(),auto:true,lastAuto:null,models:{},up:{},sel:null,startedByUs:new Set(),chat:null,chats:[],busy:false,switching:false,proxy:false,readAloudVoice:'af_heart',readAloudSpeed:1,readAloudUsed:false};
-const ALIAS={bonsai4b:'bonsai-2-4b',bonsai9b:'bonsai-2-9b',spark:'spark-x2.5-4b-mlx',bonsai27b:'bonsai-2-27b',apple:'apple-builtin',lfm3text:'lfm3-1.7b',lfm3vl:'lfm3-vl-2b',little3d:'qwen3.5-4b-3d-coder',bigbrain:'gemma-4-26b-a4b-it'};
-const LABEL={'gemma-4-26b-a4b-it':'Gemma 4 26B (Big Brain)','raptor-0.7-4b-jang_6m':'Raptor 0.7','raptor-0.6-4b-jang_6m':'Raptor 0.6'}; // Nov 13: Big Brain; Nov 16: both Raptors, Auto uses the newest
+const ALIAS={bonsai4b:'bonsai-2-4b',bonsai9b:'bonsai-2-9b',spark:'spark-x2.5-4b-mlx',bonsai27b:'bonsai-2-27b',bonsai25:'bonsai-2.5-27b',apple:'apple-builtin',lfm3text:'lfm3-1.7b',lfm3vl:'lfm3-vl-2b',little3d:'qwen3.5-4b-3d-coder',bigbrain:'gemma-4-26b-a4b-it'};
+const LABEL={'gemma-4-26b-a4b-it':'Gemma 4 26B (Big Brain)','raptor-0.7-4b-jang_6m':'Raptor 0.7','raptor-0.6-4b-jang_6m':'Raptor 0.6','bonsai-2.5-27b':'Bonsai 2.5 27B (Ternary)'}; // Nov 13: Big Brain; Nov 16: both Raptors, Auto uses the newest; Nov 25: Ternary Bonsai 2.5
 let BIGBRAIN_AGENT=true; // Nov 13: passed the tool-call test (Desktop/Downloads lists, web search with links); see the M4 report
 // Big Brain is agent-capable but starts with Agent mode OFF (an agent turn re-reads ~6-8K tokens, about 2-3 minutes on this Mac);
 // it switches Agent mode on by itself when a message is about the Mac or the web (needMac/needWeb), like Auto does.
@@ -58,12 +59,12 @@ function agentUI(){if(S.auto){$('agent').disabled=true;const L=S.chat&&S.chat.lo
 $('agent').onchange=()=>{if(S.chat&&!S.auto){S.chat.agent=$('agent').checked;if(S.chat.messages.length)saveChat(S.chat)}agentUI()};
 const L3_THINK_BUDGET=10000; // Nov 1: thinking capped so ~20K tokens stay for the page (a 30K think-only run wrote no page)
 const thinkOff=(eid,body)=>{if(eid==='bigbrain'){delete body.reasoning_effort;delete body.chat_template_kwargs;delete body.thinking_budget_tokens;return body} // Nov 13: TurboFieldfare refuses unknown/unsupported fields (HTTP 400)
- if(['bonsai4b','bonsai9b','spark','bonsai27b','lfm3text','lfm3vl','little3d'].includes(eid)){const th=eid==='little3d'&&!!S.think3d&&body.stream===true;body.chat_template_kwargs={enable_thinking:th};if(th)body.thinking_budget_tokens=L3_THINK_BUDGET}if(/raptor/i.test(body.model||''))body.reasoning_effort='none';if(MANUAL_ONLY_RX.test(body.model||''))body.chat_template_kwargs={enable_thinking:false};return body}; // Nov 1: little3d thinking off
+ if(['bonsai4b','bonsai9b','bonsai25','spark','bonsai27b','lfm3text','lfm3vl','little3d'].includes(eid)){const th=eid==='little3d'&&!!S.think3d&&body.stream===true;body.chat_template_kwargs={enable_thinking:th};if(th)body.thinking_budget_tokens=L3_THINK_BUDGET}if(/raptor/i.test(body.model||''))body.reasoning_effort='none';if(MANUAL_ONLY_RX.test(body.model||''))body.chat_template_kwargs={enable_thinking:false};return body}; // Nov 1: little3d thinking off
 // ---- context sizes (tokens) per engine; Bonsai runs with -c 65536 -np 1, Ollama with OLLAMA_CONTEXT_LENGTH=65536 ----
 function ctxFor(eid,m){m=m||'';if(eid==='ollama')return 65536;if(eid==='bonsai4b'||eid==='bonsai9b')return 65536;
  if(eid==='bigbrain')return 16384; // Nov 13: TurboFieldfareServer default --max-context
  if(eid==='lfm3text')return 114688;if(eid==='lfm3vl'||eid==='little3d')return 32768; // LFM3: llama-server -c 114688 (text) / 32768 (VL); Nov 1: little3d --ctx-size 32768
- if(eid==='bonsai27b'||/27b/i.test(m))return 16384;if(eid==='osaurus'||eid==='spark')return 32768;return 8192}
+ if(eid==='bonsai25'||eid==='bonsai27b'||/27b/i.test(m))return 16384;if(eid==='osaurus'||eid==='spark')return 32768;return 8192}
 const tok=x=>Math.ceil((typeof x==='string'?x.length:JSON.stringify(x).replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]+/g,'#'.repeat(S.sel&&S.sel.e==='lfm3vl'?12000:2400)).length)/3); // a picture counts as ~800 tokens (LFM3-VL: ~4,000 at full size), not its base64 size
 const OUT_RESERVE=4096,TOOL_SCHEMA=2900; // Nov 13: +2 web tools
 function roomChars(eid,m,msgs){return Math.max(2000,(ctxFor(eid,m)-OUT_RESERVE-TOOL_SCHEMA-tok(msgs))*3)}
@@ -95,7 +96,7 @@ const BRANDS=[[/apple/i,'apple','#8DB8F0'],[/bonsai/i,'bonsai','#86CFAE'],[/rapt
  [/lfm3|liquid/i,'chip','#9CCBF0'],[/gemma/i,'gem','#F2D58A'],[/qwen/i,'qwen','#F0B0D2'],[/llama/i,'llama','#C9DC96'],[/ornith/i,'bird','#9ADBE0'],[/magnitude/i,'magnet','#E7C29A']];
 const BRAND_DEFAULT='#DDD3C0';
 function brandOf(t){t=String(t||'');for(const b of BRANDS)if(b[0].test(t))return{icon:b[1],c1:b[2]};return{icon:'chip',c1:BRAND_DEFAULT}}
-const goodFor=m=>/apple/i.test(m)?'quick chat':/gemma-4-26b/i.test(m)?'biggest brain':/3d-coder/i.test(m)?'3D scenes':/coder/i.test(m)?'codes':/bonsai-2-27b/i.test(m)?'heaviest thinker':/lfm3-1\.7b/i.test(m)?'long documents':''; // Nov 1: 3d-coder before coder
+const goodFor=m=>/apple/i.test(m)?'quick chat':/gemma-4-26b/i.test(m)?'biggest brain':/3d-coder/i.test(m)?'3D scenes':/coder/i.test(m)?'codes':/bonsai-2\.5-27b/i.test(m)?'bigger Bonsai':/bonsai-2-27b/i.test(m)?'heaviest thinker':/lfm3-1\.7b/i.test(m)?'long documents':''; // Nov 1: 3d-coder before coder; Nov 25: 2.5 before the older 27B regex
 function render(){agentUI();
  $('engines').innerHTML='';
  const ad=document.createElement('div');ad.className='eng autoeng';ad.innerHTML='<div class="eh" role="button" tabindex="0" title="Click to use Auto" aria-label="Auto — picks the best model for each message"><span class="dot on"></span>Auto</div><div class="sub">picks the best model for each message</div>';
@@ -1015,7 +1016,7 @@ window.__selftest=async(mode,eid,mid)=>{if(mode!=='show')return _st9(mode,eid,mi
 
 // ---- M3 (Oct 21): attachments. Paste (Cmd+V), drag and drop, or 📎. Pictures go to models that can see; documents are read in full. ----
 S.att=[];
-const isVision=m=>MANUAL_ONLY_RX.test(m||'')||/gemma4|gemma-4|gemma3|llava|-vl\b|vision|minicpm-v|moondream|qwen2\.5vl|qwen3-vl|lfm3-vl|bonsai-2-(4b|9b)/i.test(m||''); // Bonsai 2 4B/9B see pictures since Oct 21 (mmproj added in start.sh)
+const isVision=m=>MANUAL_ONLY_RX.test(m||'')||/gemma4|gemma-4|gemma3|llava|-vl\b|vision|minicpm-v|moondream|qwen2\.5vl|qwen3-vl|lfm3-vl|bonsai-2-(4b|9b)|bonsai-2\.5-27b/i.test(m||''); // Bonsai 2 4B/9B see pictures since Oct 21 (mmproj); Nov 25: Ternary Bonsai 2.5 27B also has mmproj
 const apiText=m=>m.attText?(m.content+'\n\n'+m.attText):m.content;
 function kb(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB'}
 function renderAtts(){const b=$('atts');b.innerHTML='';

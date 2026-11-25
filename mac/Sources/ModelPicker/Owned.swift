@@ -66,6 +66,7 @@ enum Owned {
                 switch id {
                 case "bonsai4b": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8097"])
                 case "bonsai9b": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8098"])
+                case "bonsai25": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8126"])
                 case "lfm3text": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8110"])
                 case "lfm3vl": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8111"])
                 case "ocr": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8114"])
@@ -94,9 +95,9 @@ enum Owned {
 
 /// Idle auto-stop (Tara, Oct 29): Switchboard's OWN small model servers stop after 15 minutes with no chat requests,
 /// and start again on the next pick or message (the window and the 7777 helper both start an engine that is off).
-/// Only these. Never Osaurus, Ollama, LM Studio, Magnitude, Bark (8099), One Space (8080/8081), Photo Reader (8093).
+/// Only these. Never Osaurus, Ollama, LM Studio, Magnitude, Bark (8099), One Space (8080/8081), Photo Reader (8093). Port 8126 is Switchboard's Ternary Bonsai 2.5 27B.
 /// Only engines Switchboard itself started (listed under "started" in owned-engines.json) are ever stopped.
-let IDLE_STOP_ENGINES: Set<String> = ["bonsai4b", "bonsai9b", "lfm3text", "lfm3vl", "little3d", "spark", "bonsai27b", "apple", "ocr", "notes", "search", "kokoro", "bigbrain"]
+let IDLE_STOP_ENGINES: Set<String> = ["bonsai4b", "bonsai9b", "bonsai25", "lfm3text", "lfm3vl", "little3d", "spark", "bonsai27b", "apple", "ocr", "notes", "search", "kokoro", "bigbrain"]
 let IDLE_STOP_SECONDS: Double = 15 * 60
 /// Nov 2: the 3D Coder (8117, about 3.2 GB) stops after 10 min. For a test, a number of seconds (30 or more) in
 /// Model Picker/little3d-idle-seconds overrides it; that file normally holds 600.
@@ -177,6 +178,7 @@ extension Owned {
                 switch id {
                 case "bonsai4b": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8097"])
                 case "bonsai9b": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8098"])
+                case "bonsai25": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8126"])
                 case "lfm3text": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8110"])
                 case "lfm3vl": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8111"])
                 case "ocr": _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8114"])

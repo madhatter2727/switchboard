@@ -17,6 +17,8 @@ rsync -a --delete --exclude ".venv*" --exclude "__pycache__" --exclude "*.pyc" -
 chmod +x "$HOME/Models/switchboard-kokoro/start.sh" "$HOME/Models/switchboard-kokoro/check-wav.py"
 # Nov 13: Big Brain (Gemma 4 26B via TurboFieldfare on 8124). Script only; the runtime and model stay in ~/Projects/turbo-fieldfare.
 mkdir -p "$HOME/Models/switchboard-bigbrain"; cp bigbrain-start.sh "$HOME/Models/switchboard-bigbrain/start.sh"; chmod +x "$HOME/Models/switchboard-bigbrain/start.sh"
+# Nov 25: Bonsai 2.5 27B (Ternary). Script only; weights stay in ~/Models/prism-ml.
+mkdir -p "$HOME/Models/switchboard-bonsai25"; cp bonsai25-start.sh "$HOME/Models/switchboard-bonsai25/start.sh"; chmod +x "$HOME/Models/switchboard-bonsai25/start.sh"
 P="$APP/Contents/Info.plist"; cp Resources/Info.plist "$P"
 pb(){ /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$P"; }
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"; pb CFBundleIconFile AppIcon   # app icon (source: AppIcon-1024.png)
