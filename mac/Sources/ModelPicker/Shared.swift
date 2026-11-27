@@ -130,7 +130,8 @@ func offlineLines(_ id: String) -> [String] {
     case "bonsai27b": return FileManager.default.fileExists(atPath: home + "/MLXModels/Bonsai-2-27B-JANG-CRACK-1.75bit") && FileManager.default.isExecutableFile(atPath: BUILTIN_SCRIPT["bonsai27b"]!) ? ["bonsai-2-27b"] : []
     case "bonsai4b": return FileManager.default.fileExists(atPath: home + "/Models/bonsai2/4b") ? ["bonsai-2-4b"] : []
     case "bonsai9b": return FileManager.default.fileExists(atPath: home + "/Models/bonsai2/9b") ? ["bonsai-2-9b"] : []
-    case "bonsai25": return FileManager.default.fileExists(atPath: home + "/Models/prism-ml/Ternary-Bonsai-2.5-27B-gguf/Ternary-Bonsai-2.5-27B-PQ2_0.gguf") && FileManager.default.isExecutableFile(atPath: home + "/Models/prism-ml/llama-prism-b12178-macos-arm64/llama-server") && FileManager.default.isExecutableFile(atPath: BONSAI25_START) ? ["bonsai-2.5-27b"] : []   // Nov 25: shown while off; reads only, starts nothing
+    case "bonsai25": return []   // Nov 27 (Tara): pulled from Switchboard on the Air; never listed. Old check kept below for the Mac mini.
+    // (Mac mini, if re-enabled:) case "bonsai25": return FileManager.default.fileExists(atPath: home + "/Models/prism-ml/Ternary-Bonsai-2.5-27B-gguf/Ternary-Bonsai-2.5-27B-PQ2_0.gguf") && FileManager.default.isExecutableFile(atPath: home + "/Models/prism-ml/llama-prism-b12178-macos-arm64/llama-server") && FileManager.default.isExecutableFile(atPath: BONSAI25_START) ? ["bonsai-2.5-27b"] : []   // Nov 25: shown while off; reads only, starts nothing
     case "apple": return APPLE_BRAIN.isEmpty ? [] : ["apple-builtin"]
     // LFM3: shown while off when its files and its own llama-server are on disk (reads only; starts nothing)
     case "lfm3text": return FileManager.default.fileExists(atPath: home + "/Models/lfm3/text/LFM3-1.7B-Q4_K_M.gguf") && FileManager.default.isExecutableFile(atPath: home + "/src/llama.cpp-lfm3/build/bin/llama-server") && FileManager.default.isExecutableFile(atPath: LFM3) ? ["lfm3-1.7b"] : []
@@ -176,8 +177,9 @@ func engineAct(_ op: String, _ eng: String, _ d: [String: Any] = [:]) -> [String
     case ("start", "bonsai9b"): _ = runCmd("/bin/bash", [BONSAI, "9b"], detach: true); Owned.noteStarted(eng)
     case ("start", "bonsai25"):   // Nov 25: free other Switchboard models first (16 GB Air), then start Prism llama-server on 8126
         // Nov 27 (Auto sends coding here): stop only the big models Switchboard itself started; never anything it didn't start.
-        if let e = ENGINE_DEFS.first(where: { $0.id == eng }), !engineUp(e) { Owned.stopAll(reason: "making room for Bonsai 2.5 27B", only: BIG_FOR_B25) }
-        if let e = ENGINE_DEFS.first(where: { $0.id == eng }), !engineUp(e) { _ = runCmd("/bin/bash", [BONSAI25_START], detach: true); Owned.noteStarted(eng) }
+        // Nov 27 (Tara): pulled from Switchboard on the Air ("makes the computer almost unusable"). Nothing starts it here any more.
+        launchLog("bonsai25: start refused (pulled from Switchboard on this Air)")
+        // To re-enable (e.g. on the Mac mini): Owned.stopAll(reason: "making room for Bonsai 2.5 27B", only: BIG_FOR_B25), then run BONSAI25_START and Owned.noteStarted(eng).
     case ("stop", "bonsai25"): _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8126"]); Owned.forget(eng)
     case ("start", "lfm3text"): _ = runCmd("/bin/bash", [LFM3, "text"], detach: true); Owned.noteStarted(eng)
     case ("start", "lfm3vl"): _ = runCmd("/bin/bash", [LFM3, "vl"], detach: true); Owned.noteStarted(eng)

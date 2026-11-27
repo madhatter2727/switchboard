@@ -9,7 +9,7 @@ const ENGINES=[
  {id:'magnitude',name:'Magnitude (fast)',base:'http://127.0.0.1:10100/inference/v1'},
  {id:'bonsai4b',name:'Bonsai 2 4B (Prism)',base:'http://127.0.0.1:8097/v1'},
  {id:'bonsai9b',name:'Bonsai 2 9B (Prism)',base:'http://127.0.0.1:8098/v1'},
- {id:'bonsai25',name:'Bonsai 2.5 27B (Ternary)',base:'http://127.0.0.1:8126/v1'}, // Nov 25: Prism PQ2_0 GGUF already on disk; Nov 27: Auto sends coding here (Bonsai 9B is the backup); sees pictures; started on pick, stops after 15 min idle
+ {id:'bonsai25',name:'Bonsai 2.5 27B (Ternary)',base:'http://127.0.0.1:8126/v1'}, // Nov 25: Prism PQ2_0 GGUF already on disk; Nov 27: pulled from Switchboard on the Air (hidden, never started; files kept for the Mac mini); sees pictures; started on pick, stops after 15 min idle
  {id:'spark',name:'Spark X2.5 4B',base:'http://127.0.0.1:8095/v1'},
  {id:'bonsai27b',name:'Bonsai 2 27B (big: ~9 GB memory)',base:'http://127.0.0.1:8096/v1'},
  {id:'lfm3text',name:'LFM3 1.7B (Liquid AI)',base:'http://127.0.0.1:8110/v1'}, // Oct 28: own llama.cpp copy; started only when picked; thinking off; long documents up to ~100K tokens
@@ -29,7 +29,7 @@ const UPSTREAM={spark:'/Users/madhatter2727/MLXModels/Spark-X2.5-4B-MLX-4bit'};
 const up=(e,m)=>UPSTREAM[e]||m;
 // Nov 2 (Tara, 4:51 PM ET): a lean model list. These are hidden from the list only: their files stay on disk, the 7777 helper still serves them
 // (Ask My Mac uses Spark), and Switchboard no longer checks hidden engines. Undo: take a name out of these two lines and reinstall.
-const HIDDEN_ENGINES=new Set(['lmstudio','magnitude','ollama','spark','bonsai27b']);
+const HIDDEN_ENGINES=new Set(['lmstudio','magnitude','ollama','spark','bonsai27b','bonsai25']); // Nov 27 (Tara): Bonsai 2.5 27B pulled from Switchboard on the Air (too heavy for 16 GB); files kept for the Mac mini
 const HIDDEN_MODELS=/^(?:qwen3\.5-9b-heretic-mlx-mxfp4|spark-x2\.5-4b-mlx-4bit|bonsai-2-27b-jang-crack-1\.75bit|qwen2\.5-1\.5b-instruct-4bit|bark_mlx_fp16)$/i;
 const MANUAL_ONLY_RX=/^qwen3\.5-9b-mlx-4bit$/i; // Nov 2 (Tara): Osaurus Qwen3.5 9B, picked by hand only; sees pictures and can use the file/folder tools; never chosen by Auto
 const isAgent=m=>!/3d-coder/i.test(m)&&((BIGBRAIN_AGENT&&/gemma-4-26b-a4b/i.test(m||''))||MANUAL_ONLY_RX.test(m||'')||/raptor|spark|bonsai-2-(4b|9b|27b)|bonsai-2\.5-27b|twil|ornith/i.test(m)); // Nov 13 (Tara): TwIL and Ornith are agent-capable too. Nov 25: Ternary Bonsai 2.5 27B uses the same tools, Agent mode on by default like the other Bonsais
@@ -397,7 +397,6 @@ function autoRoute(text){
  if(needWeb(text)||isHeavyWrite(text))return {...R,agent:true,web:!!needWeb(text),why:needWeb(text)?(URL_RX.test(text)?'a link':'web search'):'a longer document or research'};
  if(isSimpleWrite(text)){const s=smallWriteAgent();return s||{...R,agent:true,why:'a short document or list'}}
  if(CODE_RX.test(text)){
-  if(haveModel('bonsai25')&&!S.b25Down)return {e:'bonsai25',m:ALIAS.bonsai25,name:'Bonsai 2.5 27B',agent:false,why:'coding'}; // Nov 27 (Tara): coding goes to Bonsai 2.5; Bonsai 9B if it is missing or did not start
   if(haveModel('bonsai9b'))return {e:'bonsai9b',m:ALIAS.bonsai9b,name:'Bonsai 9B',agent:false,why:'coding'}; // Nov 2: the Spark backup step is gone (Spark is hidden)
   return {...R,why:'coding (no coder installed)'}}
  if(FILE_RX.test(text)){

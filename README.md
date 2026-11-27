@@ -22,8 +22,8 @@ Switchboard is a Mac app for chatting with AI models that run **on your own comp
 | LFM3-VL 2B (Liquid AI, Auto's first picture reader) | Switchboard server (own llama.cpp copy, `~/Models/lfm3/start.sh vl`), port 8111 | Yes |
 | LFM3 1.7B (Liquid AI, long documents, manual pick) | Switchboard server (`~/Models/lfm3/start.sh text`), port 8110 | No |
 | Bonsai 2 4B (Auto's usual quick-chat pick, picture backup) | Switchboard server, port 8097 | Yes |
-| Bonsai 2 9B (Auto's backup coding pick; the 7777 helper's coding pick) | Switchboard server, port 8098 | Yes |
-| Bonsai 2.5 27B (Ternary) (Auto's coding pick since Nov 27; Bonsai 9B if it can't start. Before it loads, Switchboard stops only the big models it started itself) | Switchboard server (Prism llama-server b12178, `~/Models/switchboard-bonsai25/start.sh`), port 8126 | Yes |
+| Bonsai 2 9B (Auto's coding pick) | Switchboard server, port 8098 | Yes |
+| Bonsai 2.5 27B (Ternary) (**pulled from Switchboard on the Air Nov 27**: hidden, never started; files kept for the Mac mini) | Switchboard server (Prism llama-server b12178, `~/Models/switchboard-bonsai25/start.sh`), port 8126 | Yes |
 | Qwen3.5 4B 3D Coder (Auto's 3D pick) | shared with Little 3D Scene Maker, port 8117, started on demand | No |
 | Raptor 0.7 4B (Auto's files/calendar/web pick; newest Raptor), Raptor 0.6 4B (still listed), Qwen3.5 9B (hand pick only) | Osaurus 1.0.5 (port 1337) | Qwen 9B yes |
 | Apple (built-in), `apple-builtin` | Apple Brain helper, port 8100 ([apple-brain](https://github.com/madhatter2727/apple-brain)). Started only when you or Auto pick it, stopped when Switchboard quits. Auto uses it only for plain, short chat: no attachments, files, app control, coding or long reasoning, and the chat plus reply under ~2,500 tokens. If it won't start or errors, Auto falls back once to its usual pick. Chat only. | No |
