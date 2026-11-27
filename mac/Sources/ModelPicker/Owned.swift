@@ -45,13 +45,14 @@ enum Owned {
     }
 
     /// Stops what Switchboard started / loaded, except engines listed in `keep`. Returns what it stopped.
+    /// only: when set, stop just these ids (Nov 27: making room for Bonsai 2.5 stops only Switchboard's own big models).
     @discardableResult
-    static func stopAll(reason: String, keep: Set<String> = []) -> [String] {
+    static func stopAll(reason: String, keep: Set<String> = [], only: Set<String>? = nil) -> [String] {
         var done: [String] = []
         withLock { j in
             var s = j["started"] as? [String: [String: Any]] ?? [:]
             var u = j["used"] as? [String: [String]] ?? [:]
-            for (eng, models) in u where !keep.contains(eng) {
+            for (eng, models) in u where !keep.contains(eng) && (only?.contains(eng) ?? true) {
                 switch eng {
                 case "ollama":
                     for m in models { _ = syncHTTP("http://127.0.0.1:11434/api/generate", method: "POST", body: try? JSONSerialization.data(withJSONObject: ["model": m, "keep_alive": 0]), timeout: 10) }
@@ -60,7 +61,7 @@ enum Owned {
                 default: break }
                 done.append("\(eng) models \(models.joined(separator: ","))"); u[eng] = nil
             }
-            for (id, info) in s where !keep.contains(id) {
+            for (id, info) in s where !keep.contains(id) && (only?.contains(id) ?? true) {
                 if let e = ENGINE_DEFS.first(where: { $0.id == id }), NEVER_TOUCH_PORTS.contains(e.port) { s[id] = nil; continue }
                 let kind = info["kind"] as? String ?? "app"
                 switch id {

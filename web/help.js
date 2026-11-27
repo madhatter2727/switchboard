@@ -12,7 +12,7 @@ T('Open Switchboard and look at the left side. Your saved chats are at the top, 
 '<p>In short, Auto works like this:</p><ul>'+
 '<li>A picture attached → a model that can see pictures (usually LFM3-VL first).</li>'+
 '<li>A 3D scene (“make a 3D scene of…”) → the 3D Coder.</li>'+
-'<li>Code or “build an app” → Bonsai 9B.</li>'+
+'<li>Code or “build an app” → Bonsai 2.5 27B (Bonsai 9B if it can’t start). Switchboard closes its other big models first, and the first answer takes about half a minute while it wakes up.</li>'+
 '<li>A short list, short note, or short document from what you typed → Bonsai 4B (a small, fast model with tools). If you say “doc” or “document,” it saves a Word file (.docx) that Pages can open, unless you asked for plain text.</li>'+
 '<li>A longer report, something that needs web research, a summary of your files, or analysis → the newest Raptor, with tools. Files, calendar, reminders, or making a spreadsheet, PDF, or slideshow also go to Raptor.</li>'+
 
@@ -27,8 +27,8 @@ T('Click <b>New chat</b> and leave Auto selected. Type a short hello and send it
 '<table><thead><tr><th>Model</th><th>Good for</th><th>Sees pictures?</th><th>Tools?</th></tr></thead><tbody>'+
 '<tr><td><b>Auto</b></td><td>Switchboard picks for you (see the previous section). This is not itself a model.</td><td>—</td><td>—</td></tr>'+
 '<tr><td><b>Bonsai 4B</b></td><td>Everyday quick chat. Auto’s usual pick.</td><td>Yes</td><td>Yes, when Agent mode is on</td></tr>'+
-'<tr><td><b>Bonsai 9B</b></td><td>Writing or fixing code. Auto’s coding pick.</td><td>Yes</td><td>Yes, when Agent mode is on</td></tr>'+
-'<tr><td><b>Bonsai 2.5 27B (Ternary)</b></td><td>A bigger Bonsai you pick yourself. Auto never picks it. The first answer after it wakes up is slower, and it uses more memory on this 16 GB Mac. Agent mode starts on, so it can use the same tools as the other Bonsais (files, calendar, reminders, the web, making a PDF or spreadsheet).</td><td>Yes</td><td>Yes, when Agent mode is on (it starts on)</td></tr>'+
+'<tr><td><b>Bonsai 9B</b></td><td>Writing or fixing code. Auto’s backup coding pick if Bonsai 2.5 can’t start.</td><td>Yes</td><td>Yes, when Agent mode is on</td></tr>'+
+'<tr><td><b>Bonsai 2.5 27B (Ternary)</b></td><td>Auto’s coding pick (write, fix or explain code). You can also pick it yourself. The first answer after it wakes up is slower (about half a minute), and it uses more memory on this 16 GB Mac, so Switchboard closes its other big models first. Agent mode starts on, so it can use the same tools as the other Bonsais (files, calendar, reminders, the web, making a PDF or spreadsheet).</td><td>Yes</td><td>Yes, when Agent mode is on (it starts on)</td></tr>'+
 '<tr><td><b>LFM3-VL</b></td><td>Looking at pictures. Auto’s first choice when you attach a photo.</td><td>Yes</td><td>Chat only</td></tr>'+
 '<tr><td><b>LFM3 1.7B</b></td><td>Long documents, and questions about a file Switchboard has already read.</td><td>No</td><td>Chat only</td></tr>'+
 '<tr><td><b>3D Coder</b></td><td>A 3D scene you can preview in the chat.</td><td>No</td><td>Chat only</td></tr>'+

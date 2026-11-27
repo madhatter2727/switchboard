@@ -9,7 +9,7 @@ const ENGINES=[
  {id:'magnitude',name:'Magnitude (fast)',base:'http://127.0.0.1:10100/inference/v1'},
  {id:'bonsai4b',name:'Bonsai 2 4B (Prism)',base:'http://127.0.0.1:8097/v1'},
  {id:'bonsai9b',name:'Bonsai 2 9B (Prism)',base:'http://127.0.0.1:8098/v1'},
- {id:'bonsai25',name:'Bonsai 2.5 27B (Ternary)',base:'http://127.0.0.1:8126/v1'}, // Nov 25: Prism PQ2_0 GGUF already on disk; hand-pick only (Auto never picks it); sees pictures; started on pick, stops after 15 min idle
+ {id:'bonsai25',name:'Bonsai 2.5 27B (Ternary)',base:'http://127.0.0.1:8126/v1'}, // Nov 25: Prism PQ2_0 GGUF already on disk; Nov 27: Auto sends coding here (Bonsai 9B is the backup); sees pictures; started on pick, stops after 15 min idle
  {id:'spark',name:'Spark X2.5 4B',base:'http://127.0.0.1:8095/v1'},
  {id:'bonsai27b',name:'Bonsai 2 27B (big: ~9 GB memory)',base:'http://127.0.0.1:8096/v1'},
  {id:'lfm3text',name:'LFM3 1.7B (Liquid AI)',base:'http://127.0.0.1:8110/v1'}, // Oct 28: own llama.cpp copy; started only when picked; thinking off; long documents up to ~100K tokens
@@ -194,9 +194,9 @@ function chatStartNote(name){const n=document.createElement('div');n.className='
 async function waitUp(e,sec=300){for(let i=0;i<sec;i++){const j=await getJSON(e.base+'/models',2);if(j&&j.data)return true;await new Promise(r=>setTimeout(r,1000))}return false}
 async function ensureEngine(eid,mid){
  const e=ENGINES.find(x=>x.id===eid);
- if(!(await getJSON(e.base+'/models'))){const l3=eid==='little3d',bb=eid==='bigbrain',t0=Date.now();status(l3?'Loading 3D Coder…':bb?'Warming up Big Brain…':'Starting '+e.name+'…');
+ if(!(await getJSON(e.base+'/models'))){const l3=eid==='little3d',bb=eid==='bigbrain',t0=Date.now();status(l3?'Loading 3D Coder…':bb?'Warming up Big Brain…':eid==='bonsai25'?'Starting Bonsai 2.5…':'Starting '+e.name+'…');
    const note=l3?l3LoadNote():bb?bbLoadNote():chatStartNote(e.name);await act('start',eid);S.startedByUs.add(eid);
-   const ok=await waitUp(e,l3?180:bb?240:(eid==='lfm3vl'||eid==='lfm3text')?60:300);S.lastColdStart={eid,ok,secs:Math.round((Date.now()-t0)/1000)};
+   const ok=await waitUp(e,l3?180:bb?240:(eid==='lfm3vl'||eid==='lfm3text')?60:eid==='bonsai25'?150:300);S.lastColdStart={eid,ok,secs:Math.round((Date.now()-t0)/1000)};
    if(note)note.textContent=l3?(ok?'3D Coder loaded in '+S.lastColdStart.secs+' s.':'The 3D Coder did not start within 3 minutes.'):bb?(ok?'Big Brain warmed up in '+S.lastColdStart.secs+' s.':'Big Brain did not start within 4 minutes.'):(ok?(e.name+' is ready ('+S.lastColdStart.secs+' s).'):(e.name+' did not start in time.'));
    if(!ok){status('');return false}} // Nov 1: little3d 180s. Nov 2: on demand; Nov 23: any cold start shows “Starting the model…” in the chat
  if(eid==='magnitude'&&S.magLoaded!==mid){status('Loading model into Magnitude…');await act('load','magnitude',{model:mid});S.magLoaded=mid}
@@ -209,7 +209,7 @@ async function pick(eid,mid,keepAuto){
    if(S.startedByUs.has(prev.e)){await act('stop',prev.e);S.startedByUs.delete(prev.e)}
    else if(prev.e==='magnitude'){await act('stop','magnitude');S.magLoaded=null}
    else if(prev.e==='ollama')await nativeNet({url:'http://127.0.0.1:11434/api/generate',method:'POST',body:JSON.stringify({model:prev.m,keep_alive:0}),timeout:10});}
-  if(!(await ensureEngine(eid,mid))){if(!(eid==='lfm3vl'&&keepAuto))addMsg('err','Could not start '+e.name+'. Try opening it yourself once.');return}
+  if(!(await ensureEngine(eid,mid))){if(!((eid==='lfm3vl'||eid==='bonsai25')&&keepAuto))addMsg('err','Could not start '+e.name+'. Try opening it yourself once.');return}
   S.sel={e:eid,m:mid};writeState();
   if(!S.chat||S.chat.messages.length===0)newChat();
   if(!S.auto){$('cur').textContent=(LABEL[mid]||(e.name+' · '+mid))+(isAgent(mid)?'  (agent-capable)':'');
@@ -397,6 +397,7 @@ function autoRoute(text){
  if(needWeb(text)||isHeavyWrite(text))return {...R,agent:true,web:!!needWeb(text),why:needWeb(text)?(URL_RX.test(text)?'a link':'web search'):'a longer document or research'};
  if(isSimpleWrite(text)){const s=smallWriteAgent();return s||{...R,agent:true,why:'a short document or list'}}
  if(CODE_RX.test(text)){
+  if(haveModel('bonsai25')&&!S.b25Down)return {e:'bonsai25',m:ALIAS.bonsai25,name:'Bonsai 2.5 27B',agent:false,why:'coding'}; // Nov 27 (Tara): coding goes to Bonsai 2.5; Bonsai 9B if it is missing or did not start
   if(haveModel('bonsai9b'))return {e:'bonsai9b',m:ALIAS.bonsai9b,name:'Bonsai 9B',agent:false,why:'coding'}; // Nov 2: the Spark backup step is gone (Spark is hidden)
   return {...R,why:'coding (no coder installed)'}}
  if(FILE_RX.test(text)){
@@ -440,13 +441,16 @@ async function autoSwitch(text){
  S.autoWebNow=needWeb(text)&&!r.agent&&!hasPic(); // no agent model available: the app runs the search itself (like the Search the web switch)
  const noVis=hasPic()&&!isVision(r.m); // note is added after pick(): picking into an empty chat redraws it
  S.lastAuto=r;
- if(!S.sel||S.sel.e!==r.e||S.sel.m!==r.m){status('Auto: switching to '+r.name+'…');await pick(r.e,r.m,true);status('')}
+ if(!S.sel||S.sel.e!==r.e||S.sel.m!==r.m){status(r.e==='bonsai25'?'Starting Bonsai 2.5…':'Auto: switching to '+r.name+'…');await pick(r.e,r.m,true);status('')}
  if(r.e==='apple'&&(!S.sel||S.sel.e!=='apple')){ // Apple Brain didn't start: fall back once, and don't try Apple again this session
   S.appleDown=true;if(S.chat&&S.chat.lock&&S.chat.lock.e==='apple')S.chat.lock=null;
   r=appleFallback(text,'Apple did not start');S.lastAuto=r;status('Auto: switching to '+r.name+'…');await pick(r.e,r.m,true);status('')}
  if(r.e==='lfm3vl'&&(!S.sel||S.sel.e!=='lfm3vl')){ // LFM3-VL didn't start: use Bonsai (next in the picture ranking) and don't try LFM3-VL again this session
   S.lfmDown=true;if(S.chat&&S.chat.lock&&S.chat.lock.e==='lfm3vl')S.chat.lock=null;
   const v=visionRoute();r=v?{...v}:{...autoRoute(text)};r={...r,agent:!!r.agent||isAgent(r.m)};S.lastAuto=r;status('Auto: LFM3-VL did not start, switching to '+r.name+'…');await pick(r.e,r.m,true);status('')}
+ if(r.e==='bonsai25'&&(!S.sel||S.sel.e!=='bonsai25')){ // Nov 27: Bonsai 2.5 didn't start: use Bonsai 9B and don't try Bonsai 2.5 again this session
+  S.b25Down=true;if(S.chat&&S.chat.lock&&S.chat.lock.e==='bonsai25')S.chat.lock=null;
+  r=autoRoute(text);r={...r,agent:!!r.agent||isAgent(r.m),why:r.why+' · Bonsai 2.5 did not start'};S.lastAuto=r;status('Auto: Bonsai 2.5 did not start, switching to '+r.name+'…');await pick(r.e,r.m,true);status('')}
  if(!S.sel||S.sel.e!==r.e){return null}
  if(noVis)chatNote('No picture-capable model is available, so Photo Reader described it.');
  if(S.chat&&!S.chat.lock)S.chat.lock={e:r.e,m:r.m,name:r.name,why:r.why,agent:r.agent}; // after pick(): pick may swap in a fresh empty chat
@@ -1137,6 +1141,8 @@ const _stRoute=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='route'
   {name:'file command',text:'Open my Downloads folder and find the PDF from yesterday'},
   {name:'app command',text:'Make a new Pages document called Ideas'},
   {name:'coding ask',text:'Write a python script that renames photos'},
+  {name:'coding fix',text:'Fix the bug in this javascript function'},
+  {name:'coding explain',text:'Explain what this bash script does'},
   {name:'3d scene',text:'make a 3D scene of a lighthouse on a cliff at night'},
   {name:'plain scene word',text:'describe the opening scene of Hamlet'},
   {name:'long reasoning',text:'Compare the pros and cons of renting vs buying, step by step'},
@@ -1151,6 +1157,7 @@ const _stRoute=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='route'
   if(!r)r=autoRoute(c.text);const a=appleCheck(c.text);
   out.push({case:c.name,picked:r.name+moved,engine:r.e,why:r.why,appleRule:a.ok?'ok':'no: '+a.why,tokens:a.tokens||null})}
  S.appleDown=true;S.chat={id:'route-test',messages:[]};S.att=[];const r2=autoRoute('Hi! How are you today?');out.push({case:'short chat after Apple failed to start',picked:r2.name,engine:r2.e,why:r2.why});
+ const keepB25=S.b25Down;S.b25Down=true;const r3=autoRoute('Write a python script that renames photos');S.b25Down=keepB25;out.push({case:'coding after Bonsai 2.5 failed to start',picked:r3.name,engine:r3.e,why:r3.why}); // Nov 27
  }finally{S.chat=keepChat;S.att=keepAtt;S.appleDown=keepDown}
  return JSON.stringify({appleInstalled:haveModel('apple'),bonsai4bInstalled:haveModel('bonsai4b'),results:out},null,1)};
 

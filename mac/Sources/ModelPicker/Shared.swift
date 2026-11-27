@@ -111,6 +111,9 @@ func freeMemoryForBig() {
     _ = runCmd(MAGNITUDE, ["models", "stop"])
 }
 
+/// Nov 27: Switchboard-owned big models stopped before Bonsai 2.5 27B (about 7.1 GB) loads. Small helpers (Apple, Read aloud, Notes, search) stay.
+let BIG_FOR_B25: Set<String> = ["bigbrain", "bonsai4b", "bonsai9b", "bonsai27b", "spark", "lfm3text", "lfm3vl", "little3d", "ollama", "lmstudio", "magnitude"]
+
 func isEmbedName(_ m: String) -> Bool { m.lowercased().contains("embed") || m == "foundation" }
 
 func offlineLines(_ id: String) -> [String] {
@@ -172,7 +175,8 @@ func engineAct(_ op: String, _ eng: String, _ d: [String: Any] = [:]) -> [String
     case ("start", "bonsai4b"): _ = runCmd("/bin/bash", [BONSAI, "4b"], detach: true); Owned.noteStarted(eng)
     case ("start", "bonsai9b"): _ = runCmd("/bin/bash", [BONSAI, "9b"], detach: true); Owned.noteStarted(eng)
     case ("start", "bonsai25"):   // Nov 25: free other Switchboard models first (16 GB Air), then start Prism llama-server on 8126
-        freeMemoryForBig()
+        // Nov 27 (Auto sends coding here): stop only the big models Switchboard itself started; never anything it didn't start.
+        if let e = ENGINE_DEFS.first(where: { $0.id == eng }), !engineUp(e) { Owned.stopAll(reason: "making room for Bonsai 2.5 27B", only: BIG_FOR_B25) }
         if let e = ENGINE_DEFS.first(where: { $0.id == eng }), !engineUp(e) { _ = runCmd("/bin/bash", [BONSAI25_START], detach: true); Owned.noteStarted(eng) }
     case ("stop", "bonsai25"): _ = runCmd("/usr/bin/pkill", ["-f", "llama-server.*--port 8126"]); Owned.forget(eng)
     case ("start", "lfm3text"): _ = runCmd("/bin/bash", [LFM3, "text"], detach: true); Owned.noteStarted(eng)
