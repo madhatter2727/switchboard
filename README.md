@@ -13,6 +13,7 @@ Running models locally usually means juggling several apps (Osaurus, Ollama, LM 
 **Model routing**
 - **Auto mode** chooses a model once per chat from the content of the request: pictures go to a vision model, code to a coding model, file/calendar/web tasks to an agent-capable model, and quick or long-form writing to a small or larger model respectively.
 - One list of every local model, grouped by the engine that runs it. You can always hand-pick a model; clicking Auto switches the chat back.
+- **Switch models mid-chat.** Change the model, or return to Auto, from the button above the message box or the list on the left. The conversation stays, and each reply says which model answered.
 - Engines it starts itself are stopped after 15 idle minutes and on quit. Apps it did not start are never stopped.
 - An OpenAI-compatible helper on `127.0.0.1:7777` exposes the same routing (`auto` model) to other local tools.
 

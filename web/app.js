@@ -2215,3 +2215,51 @@ const _stM14T=window.__selftest;window.__selftest=async(m,e,x)=>{
  }
  out.ok=out.runs.length===parts.length&&out.runs.every(r=>r.ok);
  return JSON.stringify(out,null,1)};
+// Dec 11 (Tara): selftest "switch". One chat, three turns, each model chosen from the model button (not the left list). Args are E1@M1 and E2@M2. Saves only this test chat, and does not touch the Agent box.
+const _stSw=window.__selftest;window.__selftest=async(mode,eid,mid)=>{
+ if(mode!=='switch')return _stSw(mode,eid,mid);
+ await boot;await sleep(300);
+ const cut=s=>{const i=String(s||'').indexOf('@');return i<0?['','']:[s.slice(0,i),s.slice(i+1)]};
+ const [e1,m1]=cut(eid),[e2,m2]=cut(mid);
+ const waitIdle=async ms=>{const end=Date.now()+ms;while((S.busy||S.switching)&&Date.now()<end)await sleep(200)};
+ const pillPick=async spec=>{
+  await waitIdle(360000);
+  const pill=$('modelPill'),menu=$('modelMenu');
+  if(!pill||!menu||pill.disabled)return false;
+  if(menu.hidden)pill.click();
+  if(menu.hidden)return false;
+  const buttons=[...menu.querySelectorAll('button')];
+  let btn=null;
+  if(spec.auto)btn=buttons.find(b=>((b.querySelector('.mn')||{}).textContent||'')==='Auto (recommended)');
+  else{const rows=modelChoices(),i=rows.findIndex(r=>r.e.id===spec.e&&r.m.id===spec.m);
+   btn=i>=0?buttons[i+1]:null;
+   if(btn&&((btn.querySelector('.mn')||{}).textContent||'')!==rows[i].m.label)btn=null}
+  if(!btn){closeModelMenu();return false}
+  btn.click();
+  await sleep(40);
+  await waitIdle(360000);
+  if(spec.auto)return !!S.auto;
+  return !!(S.sel&&S.sel.e===spec.e&&S.sel.m===spec.m&&!S.auto)};
+ S.chat=null;newChat();
+ const prompts=['My secret word is PINEAPPLE-42. Just reply: noted.','What was my secret word? Answer with just the word.','Say hello in five words.'];
+ const specs=[{e:e1,m:m1},{e:e2,m:m2},{auto:true}];
+ const turns=[],fulls=[];
+ for(let i=0;i<3;i++){
+  const pickOk=await pillPick(specs[i]);
+  const before=document.querySelectorAll('#chat .msg.assistant').length;
+  let full='';
+  try{full=String((await send(prompts[i]))??'')}catch(err){full='ERR '+(err&&err.message||err)}
+  fulls.push(full);
+  const bubbles=[...document.querySelectorAll('#chat .msg.assistant')];
+  const last=bubbles.length>before?bubbles[bubbles.length-1]:null;
+  turns.push({chatId:S.chat&&S.chat.id,messages:S.chat&&S.chat.messages.length,engine:S.sel&&S.sel.e,model:S.sel&&S.sel.m,
+   via:last?((last.querySelector('.via')||{}).textContent||''):'',pill:($('modelPillText')||{}).textContent||'',header:($('cur')||{}).textContent||'',
+   reply:full.slice(0,1000),pickOk})}
+ const ids=turns.map(t=>t.chatId);
+ const via1=turns[0].via||'',via2=turns[1].via||'';
+ const out={turns,sameChat:ids.length===3&&!!ids[0]&&ids.every(id=>id===ids[0]),
+  recalled:/pineapple/i.test(fulls[1]||''),
+  labelsDistinct:!!via1&&!!via2&&via1!==via2&&via1.indexOf(friendlyModel(e1,m1))>=0&&via2.indexOf(friendlyModel(e2,m2))>=0,
+  autoLabelOk:/^Auto picked/.test(turns[2].via||''),
+  noErrors:!document.querySelector('#chat .msg.err')};
+ return JSON.stringify(out,null,1)};

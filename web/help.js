@@ -8,7 +8,7 @@ const HELP=[
 '<p>The one regular exception is the web. If you turn on <b>Search the web</b>, or if you ask about the news or to look something up, the words of that question go to DuckDuckGo (a search site) so Switchboard can read results. You will see those pages listed as <b>Sources</b>. No account is needed, and Switchboard only reads pages — it never changes a website.</p>'+
 T('Open Switchboard and look at the left side. Your saved chats are at the top, and the list of models is underneath.')},
 {id:'auto',title:'Auto, or pick a model yourself',html:
-'<p><b>Auto</b> means Switchboard chooses a model for you. On the first message of a chat it picks one, then keeps that same model for the rest of the chat. The reply will say something like “Auto picked Raptor 0.7.” You can pick another model, or Auto again, any time. The conversation stays.</p>'+
+'<p><b>Auto</b> means Switchboard chooses a model for you. On the first message of a chat it picks one, and it keeps using that model until you choose another one, or Auto again. The reply will say something like “Auto picked Raptor 0.7.” You can pick another model, or Auto again, any time. The conversation stays.</p>'+
 '<p>In short, Auto works like this:</p><ul>'+
 '<li>A picture attached → a model that can see pictures (usually LFM3-VL first).</li>'+
 '<li>A 3D scene (“make a 3D scene of…”) → the 3D Coder.</li>'+
@@ -22,10 +22,14 @@ T('Open Switchboard and look at the left side. Your saved chats are at the top, 
 '</ul>'+
 '<p>You can also skip Auto and click a model on the left, or the model button just above the message box, to pick it yourself. It may take a moment to wake up. A green light means it’s ready; yellow means it’s still starting. To go back to Auto, click <b>Auto (recommended)</b> — in that button’s list, or on the left — and the top of the window will switch back to Auto for this chat. The messages you already have stay.</p>'+
 T('Click <b>New chat</b> and leave Auto selected. Type a short hello and send it. The reply will name the model Auto picked. To use a different model in that same chat, click the model button above the message box.')},
+{id:'changemodel',title:'Change the model any time',html:
+'<p>You can change the model any time in a chat you already have. Click the model button just above the message box, or click a model in the list on the left. <b>Auto</b> is there too, in that button’s list and on the left.</p>'+
+'<p>The chat keeps the whole conversation, so the next reply can see everything above. Each reply says which model answered: “Answered by …” when you picked the model, or “Auto picked …” when Auto chose it.</p>'+
+T('In a chat that already has a reply, click the model button above the message box and pick another model, or Auto. Send a short follow-up. The earlier messages stay, and the new reply names who answered.')},
 {id:'models',title:'The models, in plain words',html:
 '<p>Here are the models you can pick, and what each one is good at. <b>Tools</b> means the model can do things on your Mac (find a file, make a PDF, add a reminder) instead of only chatting. That is what <b>Agent mode</b> turns on. Models marked “chat only” can only write replies.</p>'+
 '<table><thead><tr><th>Model</th><th>Good for</th><th>Sees pictures?</th><th>Tools?</th></tr></thead><tbody>'+
-'<tr><td><b>Auto</b></td><td>Switchboard picks for you (see the previous section). This is not itself a model.</td><td>—</td><td>—</td></tr>'+
+'<tr><td><b>Auto</b></td><td>Switchboard picks for you (see the Auto section above). This is not itself a model.</td><td>—</td><td>—</td></tr>'+
 '<tr><td><b>Bonsai 4B</b></td><td>Everyday quick chat. Auto’s usual pick.</td><td>Yes</td><td>Yes, when Agent mode is on</td></tr>'+
 '<tr><td><b>Bonsai 9B</b></td><td>Writing or fixing code. Auto’s coding pick.</td><td>Yes</td><td>Yes, when Agent mode is on</td></tr>'+
 '<tr><td><b>LFM3-VL</b></td><td>Looking at pictures. Auto’s first choice when you attach a photo.</td><td>Yes</td><td>Chat only</td></tr>'+
@@ -115,7 +119,7 @@ T('After you Approve a test file, click Edit to change a line and Save, or click
 T('Ask Auto to find a file you know is on your Desktop. If you ever ask it to go outside your home folder, it will say no.')},
 {id:'chats',title:'Saved chats',html:
 '<p>Every chat is saved on this Mac, under <b>Your chats</b> on the left. You can click one to reopen it, or rename it. Deleting a chat moves it to the Trash. <b>Delete all chats</b> also goes to the Trash, and it asks first.</p>'+
-'<p><b>New chat</b> starts a fresh conversation. That is also how you get Auto to pick a model again.</p>'+
+'<p><b>New chat</b> starts a fresh conversation. In a chat you already have, the model button above the message box, or the list on the left, changes the model or returns to Auto. The messages stay.</p>'+
 T('Look under Your chats on the left. Click an old chat to reopen it, or click New chat to start a fresh one.')},
 {id:'searchfiles',title:'Search my files',html:
 '<p>The <b>Search my files</b> button lets you pick folders and search them in plain English (by meaning and by exact words). Files stay where they are; nothing is copied or moved.</p>'+
