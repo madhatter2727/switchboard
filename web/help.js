@@ -4,11 +4,11 @@ const T=s=>'<div class="trythis"><b>Try this</b>'+s+'</div>';
 const HELP=[
 {id:'what',title:'What Switchboard is',html:
 '<p>Switchboard is a chat app on this Mac. You type a question (or talk), and an AI <b>model</b> writes a reply. A model is the “brain” that writes those replies. Each model is a file on this Mac, and it runs here — not in a faraway data center.</p>'+
-'<p>Your chats stay on this Mac. Nothing goes to the internet during ordinary chat.</p><p>Switchboard always knows today's date, the day of the week, and the local time from this Mac — including in Talk mode and when Search the web is on. Models use that clock for questions about today, tomorrow, or this week.</p>'+
+'<p>Your chats stay on this Mac. Nothing goes to the internet during ordinary chat.</p><p>Switchboard always knows today\'s date, the day of the week, and the local time from this Mac — including in Talk mode and when Search the web is on. Models use that clock for questions about today, tomorrow, or this week.</p>'+
 '<p>The one regular exception is the web. If you turn on <b>Search the web</b>, or if you ask about the news or to look something up, the words of that question go to DuckDuckGo (a search site) so Switchboard can read results. You will see those pages listed as <b>Sources</b>. No account is needed, and Switchboard only reads pages — it never changes a website.</p>'+
 T('Open Switchboard and look at the left side. Your saved chats are at the top, and the list of models is underneath.')},
 {id:'auto',title:'Auto, or pick a model yourself',html:
-'<p><b>Auto</b> means Switchboard chooses a model for you. On the first message of a chat it picks one, then keeps that same model for the rest of the chat. The reply will say something like “Auto picked Raptor 0.7 · locked for this chat.” To get a fresh pick, click <b>New chat</b>.</p>'+
+'<p><b>Auto</b> means Switchboard chooses a model for you. On the first message of a chat it picks one, then keeps that same model for the rest of the chat. The reply will say something like “Auto picked Raptor 0.7.” You can pick another model, or Auto again, any time. The conversation stays.</p>'+
 '<p>In short, Auto works like this:</p><ul>'+
 '<li>A picture attached → a model that can see pictures (usually LFM3-VL first).</li>'+
 '<li>A 3D scene (“make a 3D scene of…”) → the 3D Coder.</li>'+
@@ -20,8 +20,8 @@ T('Open Switchboard and look at the left side. Your saved chats are at the top, 
 '<li>A short, plain hello with no files → sometimes Apple’s built-in model.</li>'+
 '<li>Anything else → Bonsai 4B, the usual quick-chat pick.</li>'+
 '</ul>'+
-'<p>You can also skip Auto and click a model on the left to pick it yourself. It may take a moment to wake up. A green light means it’s ready; yellow means it’s still starting. To go back to Auto, click <b>Auto (recommended)</b> — or the Auto heading just above it — and the top of the window will switch back to Auto for this chat.</p>'+
-T('Click <b>New chat</b> and leave Auto selected. Type a short hello and send it. The reply will name the model Auto picked. For a different pick next time, start another new chat.')},
+'<p>You can also skip Auto and click a model on the left, or the model button just above the message box, to pick it yourself. It may take a moment to wake up. A green light means it’s ready; yellow means it’s still starting. To go back to Auto, click <b>Auto (recommended)</b> — in that button’s list, or on the left — and the top of the window will switch back to Auto for this chat. The messages you already have stay.</p>'+
+T('Click <b>New chat</b> and leave Auto selected. Type a short hello and send it. The reply will name the model Auto picked. To use a different model in that same chat, click the model button above the message box.')},
 {id:'models',title:'The models, in plain words',html:
 '<p>Here are the models you can pick, and what each one is good at. <b>Tools</b> means the model can do things on your Mac (find a file, make a PDF, add a reminder) instead of only chatting. That is what <b>Agent mode</b> turns on. Models marked “chat only” can only write replies.</p>'+
 '<table><thead><tr><th>Model</th><th>Good for</th><th>Sees pictures?</th><th>Tools?</th></tr></thead><tbody>'+
@@ -40,6 +40,7 @@ T('Click <b>New chat</b> and leave Auto selected. Type a short hello and send it
 T('Look at the Models list on the left and click one (for example Bonsai 4B). Wait until the light turns green, then type a short question.')},
 {id:'message',title:'The message box',html:
 '<p>Type at the bottom of the window. Press <b>Enter</b> to send, or <b>Shift+Enter</b> for a new line. While a reply is being written, a <b>Stop</b> button appears if you want to cancel it.</p>'+
+'<p>The model button just above the box shows <b>Auto</b>, or the model that will answer next. Click it to switch. The conversation stays, and the next reply can see everything above.</p>'+
 '<p>Add a file or a picture with the paperclip button, by pasting (Cmd+V), or by dragging it into the window. Each one shows as a small chip you can remove with ×.</p>'+
 '<p>The camera button is for asking about a photo. The mic and Talk buttons are covered in the next sections.</p>'+
 T('Click in the box that says “Ask anything…”. Type a short sentence, press Shift+Enter to add a second line, then press Enter to send — or delete it if you were only practising.')},

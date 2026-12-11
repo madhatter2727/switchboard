@@ -51,9 +51,9 @@ async function refresh(){
  S.proxy=!!(await getJSON('http://127.0.0.1:7777/v1/models',2));
  render()}
 const AUTOCUR='Auto · picks the best model for each message';
-function selectAuto(){if(S.busy)return false;S.auto=true;if(S.chat){S.chat.auto=true;S.chat.lock=null;if(S.chat.messages.length)saveChat(S.chat)}$('cur').textContent=AUTOCUR;$('agent').checked=false;if(S.chat)S.chat.agent=false;showChat();render();agentUI();return true}
+function selectAuto(){if(S.busy||S.switching)return false;closeModelMenu();S.auto=true;if(S.chat){S.chat.auto=true;S.chat.lock=null;if(S.chat.messages.length)saveChat(S.chat)}$('cur').textContent=AUTOCUR;$('agent').checked=false;if(S.chat)S.chat.agent=false;showChat();render();agentUI();return true} // Dec 11 (Tara): Auto again clears the lock. The same chat continues, and the next message is routed fresh.
 function agentUI(){if(S.auto){$('agent').disabled=true;const L=S.chat&&S.chat.lock;$('agentBox').className=L&&L.agent?'':'off';$('agent').checked=!!(L&&L.agent);
-  $('agentNote').textContent=L?('Auto locked this chat to '+L.name+(L.agent?' with Agent mode (file and folder tools) on.':'.')+' Start a new chat for a fresh pick.'):'Auto picks a model on your first message, then keeps it for the whole chat.';return}
+  $('agentNote').textContent=L?('Auto is using '+L.name+' for this chat'+(L.agent?' with Agent mode (file and folder tools) on.':'.')+' Pick another model or Auto again any time to change it, the conversation stays.'):'Auto picks a model on your first message and keeps it for this chat. Pick another model or Auto again any time to change it, the conversation stays.';return}
  const ok=S.sel&&isAgent(S.sel.m);$('agent').disabled=!ok;$('agentBox').className=ok?'':'off';if(!ok)$('agent').checked=false;
  $('agentNote').textContent=!S.sel?'':ok?(($('agent').checked)?'Agent mode is on: the model can look at your files. Anything that changes files asks you first. It cannot delete.':''):'Agent mode needs an agent-capable model (like Raptor). This one is chat-only.'}
 $('agent').onchange=()=>{if(S.chat&&!S.auto){S.chat.agent=$('agent').checked;if(S.chat.messages.length)saveChat(S.chat)}agentUI()};
@@ -72,7 +72,7 @@ function roomChars(eid,m,msgs){return Math.max(2000,(ctxFor(eid,m)-OUT_RESERVE-T
 function maxOut(eid,m,msgs){return Math.max(1024,Math.min(eid==='little3d'?30000:16384,ctxFor(eid,m)-TOOL_SCHEMA-tok(msgs)))} // Nov 1: little3d up to 30000, still capped by context left
 // History never gets silently cut: if it is too big for the model, the oldest tool results (then oldest turns) are swapped for a plain note saying so.
 function fitHistory(api,eid,m,keepFrom){api=api.map(x=>({...x}));const lim=ctxFor(eid,m)-OUT_RESERVE-TOOL_SCHEMA;
- for(let i=1;i<keepFrom&&tok(api)>lim;i++){const x=api[i];if(x.role==='tool'&&x.content.length>400)x.content='[Earlier tool result ('+x.content.length+' characters) not re-sent: too big for this model together with the rest of the chat. Call the tool again if you need it.]'}
+ for(let i=1;i<keepFrom&&tok(api)>lim;i++){const x=api[i];if(x.role==='tool'&&typeof x.content==='string'&&x.content.length>400)x.content='[Earlier tool result ('+x.content.length+' characters) not re-sent: too big for this model together with the rest of the chat. Call the tool again if you need it.]'} // Dec 11 (Tara): a tool result that is not text must not throw when a smaller model takes the chat
  let dropped=0;while(tok(api)>lim&&api.length>2&&1<keepFrom-dropped){const x=api[1];if(x.role==='system')break;api.splice(1,1);dropped++}
  if(dropped)api.splice(1,0,{role:'user',content:'[Note from the app: '+dropped+' earlier messages of this chat were not re-sent because the chat is longer than this model can hold. They are still saved in the chat.]'},{role:'assistant',content:'Understood.'});
  return api}
@@ -90,7 +90,7 @@ async function digest(text,label,question,eid,m,progress,depth=0){
  let all=notes.join('\n\n');
  if(all.length>size&&depth<6)all=await digest(all,label,question,eid,m,progress,depth+1);
  return all}
-function lockLabel(L){return 'Auto picked '+L.name+' ('+L.why+') · locked for this chat'}
+function lockLabel(L){return 'Auto picked '+L.name+' ('+L.why+'). Pick another model or Auto again any time, the conversation stays.'} // Dec 11 (Tara): still starts with "Auto picked" so the cord mark stays. The chat is not stuck on that model.
 // Dec 11 (Tara): the same friendly name the header uses. A hand-picked reply says "Answered by" that name. Auto keeps lockLabel.
 function friendlyModel(e,m){const eng=ENGINES.find(x=>x.id===e);return LABEL[m]||((eng?eng.name:(e||''))+' · '+(m||''))}
 function answeredBy(e,m){if(!e||!m)return '';return 'Answered by '+friendlyModel(e,m)}
@@ -136,10 +136,69 @@ function render(){agentUI();
 // status lights: green = ready, yellow = waking up (the app says "Starting X…"), hollow = off. Reads the status text only; nothing here starts or stops anything.
 function lightsWake(){const t=($('status').textContent||'');const w=ENGINES.find(x=>t==='Starting '+x.name+'…');
  document.querySelectorAll('#engines [data-eid]').forEach(el=>el.classList.toggle('wake',!!w&&el.dataset.eid===w.id&&!el.classList.contains('on')))}
+function autoTitle(L){if(!L)return AUTOCUR;return 'Auto · '+(LABEL[L.m]||L.name||friendlyModel(L.e,L.m))} // Dec 11 (Tara): header and pill after Auto has chosen
 function updateChip(){const el=$('curChip');if(!el)return;let k='auto',c='#F29A8A';
  if(!S.auto&&S.sel){const b=brandOf(S.sel.m+' '+S.sel.e);k=b.icon;c=b.c1}
  else if(S.auto&&S.chat&&S.chat.lock){const b=brandOf(S.chat.lock.m+' '+S.chat.lock.e);k=b.icon;c=b.c1}
- el.style.background=c;el.innerHTML=IC(k,20)}
+ el.style.background=c;el.innerHTML=IC(k,20);syncPill()}
+// Dec 11 (Tara): the composer pill. Same chat stays; the next message goes to whatever is picked.
+function closeModelMenu(){const m=$('modelMenu'),p=$('modelPill');if(!m||m.hidden)return;m.hidden=true;if(p){p.setAttribute('aria-expanded','false');p.classList.remove('open')}}
+function syncPill(){const pill=$('modelPill');if(!pill)return;
+ const txt=$('modelPillText'),ic=pill.querySelector('.mpic'),ch=pill.querySelector('.mpchev');
+ let text='Auto',icon='auto',c1='#F29A8A',tip='Auto picks a model for you. Click to choose another. The conversation stays.';
+ if(S.auto){const L=S.chat&&S.chat.lock;if(L){text=autoTitle(L);tip=text+'. Click to change it. The conversation stays.'}}
+ else if(S.sel){const b=brandOf(S.sel.m+' '+S.sel.e);text=friendlyModel(S.sel.e,S.sel.m);icon=b.icon;c1=b.c1;tip='Using '+text+'. Click to switch. The conversation stays.'}
+ else{text='Pick a model';icon='chip';c1=BRAND_DEFAULT;tip='Pick a model, or use Auto.'}
+ if(txt)txt.textContent=text;if(ic){ic.style.background=c1;ic.innerHTML=IC(icon,14)}
+ if(ch)ch.innerHTML=IC('chevD',14,2.4);
+ const wait=!!(S.busy||S.switching);pill.disabled=wait;
+ pill.title=wait?(S.switching&&!S.busy?'Switching models… one moment.':'Wait until this reply finishes, then you can switch.'):tip;
+ if(wait)closeModelMenu()}
+function modelChoices(){const MULTI=new Set(['osaurus','ollama','lmstudio']);
+ const single=ENGINES.filter(e=>!MULTI.has(e.id)&&(S.models[e.id]||[]).length===1),singleIds=new Set(single.map(e=>e.id)),rows=[];
+ for(const e of ENGINES){if(singleIds.has(e.id)||HIDDEN_ENGINES.has(e.id))continue;
+  let ms=S.models[e.id]||[];if(e.id==='osaurus')ms=ms.slice().sort((a,b)=>/raptor/i.test(a.id)&&/raptor/i.test(b.id)?raptorCmp(b.id,a.id):0);
+  ms.forEach(m=>rows.push({e,m,up:!!S.up[e.id],showEng:false}))}
+ single.forEach(e=>{if(HIDDEN_ENGINES.has(e.id)||!(S.models[e.id]||[])[0])return;rows.push({e,m:S.models[e.id][0],up:!!S.up[e.id],showEng:true})});
+ return rows}
+function openModelMenu(){const menu=$('modelMenu'),pill=$('modelPill');if(!menu||!pill||pill.disabled||S.busy||S.switching)return;
+ menu.innerHTML='';
+ const add=o=>{const b=document.createElement('button');b.type='button';b.className='mopt'+(o.on?' on':'')+(o.up===false?' off':'');
+  b.setAttribute('role','menuitem');b.setAttribute('aria-checked',o.on?'true':'false');
+  const ic=document.createElement('span');ic.className='mpic';ic.style.background=o.c1;ic.innerHTML=IC(o.icon,16);
+  const tx=document.createElement('span');tx.className='mtxt';const nm=document.createElement('span');nm.className='mn';nm.textContent=o.name;tx.appendChild(nm);
+  if(o.hint){const h=document.createElement('span');h.className='mh';h.textContent=o.hint;tx.appendChild(h)}
+  const ck=document.createElement('span');ck.className='mck';if(o.on)ck.innerHTML=IC('check',15,2.6);
+  b.append(ic,tx,ck);b.onclick=()=>chooseModel(o.pick);menu.appendChild(b);if(o.on)b.dataset.cur='1'};
+ add({name:'Auto (recommended)',icon:'auto',c1:'#F29A8A',on:!!S.auto,hint:'picks for your next message',pick:{auto:true}});
+ modelChoices().forEach(({e,m,up,showEng})=>{const br=brandOf(m.id+' '+e.id);const hints=[];
+  if(showEng)hints.push(e.name);if(isVision(m.id))hints.push('sees pictures');if(isAgent(m.id))hints.push('agent-capable');if(!up)hints.push('starts when you pick it');
+  add({name:m.label,icon:br.icon,c1:br.c1,on:!S.auto&&!!(S.sel&&S.sel.e===e.id&&S.sel.m===m.id),up,hint:hints.join(' · '),pick:{e:e.id,m:m.id}})});
+ menu.hidden=false;pill.setAttribute('aria-expanded','true');pill.classList.add('open');
+ const cur=menu.querySelector('[data-cur]')||menu.querySelector('button');if(cur)cur.focus()}
+async function chooseModel(pickTo){closeModelMenu();if(S.busy||S.switching||!pickTo)return;
+ const had=!!(S.chat&&S.chat.messages&&S.chat.messages.length);
+ if(pickTo.auto){if(S.auto&&!(S.chat&&S.chat.lock))return;if(!selectAuto())return;
+  if(had)switchNote('Back on Auto. Same conversation: Auto picks the model for your next message.');return}
+ if(!S.auto&&S.sel&&S.sel.e===pickTo.e&&S.sel.m===pickTo.m)return;
+ await pick(pickTo.e,pickTo.m);
+ if(S.auto||!S.sel||S.sel.e!==pickTo.e||S.sel.m!==pickTo.m)return;
+ if(had)switchNote('Switched to '+friendlyModel(pickTo.e,pickTo.m)+'. Same conversation: it can see everything above.')}
+function armPill(){const pill=$('modelPill'),menu=$('modelMenu');if(!pill||pill.dataset.armed)return;pill.dataset.armed='1';
+ pill.onclick=()=>{if(pill.disabled||S.busy||S.switching)return;if(menu.hidden)openModelMenu();else closeModelMenu()};
+ pill.onkeydown=e=>{if((e.key==='ArrowDown'||e.key==='ArrowUp')&&menu.hidden&&!pill.disabled){e.preventDefault();openModelMenu()}};
+ menu.onkeydown=e=>{const items=[...menu.querySelectorAll('button')];const i=items.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const n=i<0?(e.key==='ArrowDown'?0:items.length-1):(e.key==='ArrowDown'?(i+1)%items.length:(i-1+items.length)%items.length);if(items[n])items[n].focus()}
+  else if(e.key==='Home'){e.preventDefault();if(items[0])items[0].focus()}
+  else if(e.key==='End'){e.preventDefault();if(items.length)items[items.length-1].focus()}
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeModelMenu();pill.focus()}};
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu&&!menu.hidden){e.preventDefault();closeModelMenu();pill.focus()}});
+ document.addEventListener('pointerdown',e=>{if(!menu||menu.hidden)return;if($('modelSwitch').contains(e.target))return;closeModelMenu()});
+ let b=!!S.busy,w=!!S.switching;
+ Object.defineProperty(S,'busy',{configurable:true,enumerable:true,get(){return b},set(v){v=!!v;if(v===b)return;b=v;try{syncPill()}catch{}}});
+ Object.defineProperty(S,'switching',{configurable:true,enumerable:true,get(){return w},set(v){v=!!v;if(v===w)return;w=v;try{syncPill()}catch{}}});
+ syncPill()}
+armPill();
 const status=t=>{$('status').textContent=t||'';try{lightsWake()}catch{}};
 // ---- Brain space: how much of the Mac's memory is in use. Read-only 'mem' question to the app (no engine is touched). ----
 let memLast=0,memBusy=false,memTimer=null;
@@ -172,7 +231,7 @@ function dialog(text,{input=null,yes='OK',no='Cancel',other=null}={}){return new
 async function loadChats(){const r=await act('listChats','');S.chats=(r.chats||[]).map(t=>{try{return JSON.parse(t)}catch{return null}}).filter(Boolean).sort((a,b)=>b.updated-a.updated)}
 function saveChat(c){c.updated=Date.now();act('saveChat','',{id:c.id,json:JSON.stringify(c)});
  if(!S.chats.find(x=>x.id===c.id))S.chats.unshift(c);S.chats.sort((a,b)=>b.updated-a.updated);renderChats()}
-function newChat(){S.chat={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'New chat',created:Date.now(),updated:Date.now(),engine:S.auto?null:S.sel?.e||null,model:S.auto?null:S.sel?.m||null,auto:S.auto,lock:null,agent:S.auto?false:(S.sel?agentDefault(S.sel.m):undefined),messages:[],saved:false};if(S.auto){$('cur').textContent=AUTOCUR;$('agent').checked=false}if(!S.auto&&S.sel)$('agent').checked=isAgent(S.sel.m);showChat();agentUI()}
+function newChat(){closeModelMenu();S.chat={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'New chat',created:Date.now(),updated:Date.now(),engine:S.auto?null:S.sel?.e||null,model:S.auto?null:S.sel?.m||null,auto:S.auto,lock:null,agent:S.auto?false:(S.sel?agentDefault(S.sel.m):undefined),messages:[],saved:false};if(S.auto){$('cur').textContent=AUTOCUR;$('agent').checked=false}if(!S.auto&&S.sel)$('agent').checked=isAgent(S.sel.m);showChat();agentUI()}
 function showChat(){const c=$('chat');c.innerHTML='';
  if(!S.chat||!S.chat.messages.length)c.innerHTML='<div class="empty"><div class="wlogo">'+LOGO(64)+'</div><h2>What shall we do today?</h2><p>'+(S.auto?'Ready. Just type what you want. Auto picks the right model for you.':S.sel?'Ready. Say hi to '+esc(S.sel.m)+'.':'Pick a model on the left, then say hi.')+'</p></div>';
  else{S.hist=true;try{S.chat.messages.forEach(m=>m.role==='step'?addStep(m):addMsg(m.role==='user'?'user':'assistant',m.content,m.role==='assistant'?viaShown(m.via,m):m.via,m))}finally{S.hist=false}}renderChats();updateChip()} // Dec 11 (Tara): a saved reply with no footer still says who answered, when the model was stored. Older chats stay unlabeled.
@@ -184,9 +243,9 @@ function renderChats(){const box=$('chats');box.innerHTML='';
   d.querySelector('.ren').onclick=async ev=>{ev.stopPropagation();const n=await dialog('Rename chat',{input:c.title});if(n&&n.trim()){c.title=n.trim();saveChat(c)}};
   d.querySelector('.del').onclick=async ev=>{ev.stopPropagation();if(await dialog('Delete the chat "'+c.title+'"? It goes to the Trash.')){await act('trashChat','',{id:c.id});S.chats=S.chats.filter(x=>x.id!==c.id);if(S.chat&&S.chat.id===c.id)newChat();else renderChats()}};
   box.appendChild(d)}}
-function openChat(id){if(S.busy)return;const c=S.chats.find(x=>x.id===id);if(!c)return;S.chat=c;S.auto=!!c.auto;
+function openChat(id){if(S.busy)return;closeModelMenu();const c=S.chats.find(x=>x.id===id);if(!c)return;S.chat=c;S.auto=!!c.auto;
  if(S.auto&&!c.lock&&c.messages.length&&c.engine&&c.model)c.lock={e:c.engine,m:c.model,name:c.model,why:'earlier chat',agent:isAgent(c.model)};
- if(S.auto)$('cur').textContent=c.lock?('Auto · locked to '+c.lock.name+' for this chat'):AUTOCUR;
+ if(S.auto)$('cur').textContent=autoTitle(c.lock); // Dec 11 (Tara): Auto keeps its pick, and you can change it without starting over
  if(S.auto&&c.lock)S.sel={e:c.lock.e,m:c.lock.m};
  if(!S.auto&&c.model)$('agent').checked=typeof c.agent==='boolean'?c.agent:agentDefault(c.model);
  if(!S.auto&&c.engine&&c.model){S.sel={e:c.engine,m:c.model};writeState();const e=ENGINES.find(x=>x.id===c.engine);$('cur').textContent=LABEL[c.model]||((e?e.name:c.engine)+' · '+c.model)}
@@ -206,20 +265,26 @@ async function ensureEngine(eid,mid){
    if(!ok){status('');return false}} // Nov 1: little3d 180s. Nov 2: on demand; Nov 23: any cold start shows “Starting the model…” in the chat
  if(eid==='magnitude'&&S.magLoaded!==mid){status('Loading model into Magnitude…');await act('load','magnitude',{model:mid});S.magLoaded=mid}
  status('');return true}
+async function restoreEngine(prev){ // Dec 11 (Tara): if the model we switched to never starts, bring the previous one back
+ if(!prev)return;const e=ENGINES.find(x=>x.id===prev.e);status('Starting '+(e?e.name:prev.e)+' again…');
+ const ok=await ensureEngine(prev.e,prev.m);
+ if(!ok)addMsg('err','Could not bring '+(e?e.name:prev.e)+' back. Pick another model when you are ready.');else status('')}
 async function pick(eid,mid,keepAuto){
- if(S.busy||S.switching)return;S.switching=true;if(!keepAuto){S.auto=false;if(S.chat)S.chat.auto=false}
+ if(S.busy||S.switching)return;S.switching=true;
  try{
-  const e=ENGINES.find(x=>x.id===eid);const prev=S.sel;
+  const e=ENGINES.find(x=>x.id===eid);const prev=S.sel;let stopped=false;
   if(prev&&prev.e!==eid){status('Stopping '+prev.e+'…');
-   if(S.startedByUs.has(prev.e)){await act('stop',prev.e);S.startedByUs.delete(prev.e)}
-   else if(prev.e==='magnitude'){await act('stop','magnitude');S.magLoaded=null}
-   else if(prev.e==='ollama')await nativeNet({url:'http://127.0.0.1:11434/api/generate',method:'POST',body:JSON.stringify({model:prev.m,keep_alive:0}),timeout:10});}
-  if(!(await ensureEngine(eid,mid))){if(!((eid==='lfm3vl'||eid==='bonsai25')&&keepAuto))addMsg('err','Could not start '+e.name+'. Try opening it yourself once.');return}
+   if(S.startedByUs.has(prev.e)){await act('stop',prev.e);S.startedByUs.delete(prev.e);stopped=true}
+   else if(prev.e==='magnitude'){await act('stop','magnitude');S.magLoaded=null;stopped=true}
+   else if(prev.e==='ollama'){await nativeNet({url:'http://127.0.0.1:11434/api/generate',method:'POST',body:JSON.stringify({model:prev.m,keep_alive:0}),timeout:10});stopped=true}}
+  if(!(await ensureEngine(eid,mid))){if(!((eid==='lfm3vl'||eid==='bonsai25')&&keepAuto))addMsg('err','Could not start '+(e?e.name:eid)+'. Try opening it yourself once.');
+   if(stopped&&prev&&!keepAuto&&!S.holdEngine)await restoreEngine(prev);return} // Dec 11 (Tara): do not leave the chat pointing at a model we just stopped
+  if(!keepAuto){S.auto=false;if(S.chat){S.chat.auto=false;S.chat.lock=null}} // hand pick leaves Auto; the same chat stays
   S.sel={e:eid,m:mid};writeState();
   if(!S.chat||S.chat.messages.length===0)newChat();
-  if(!S.auto){$('cur').textContent=(LABEL[mid]||(e.name+' · '+mid))+(isAgent(mid)?'  (agent-capable)':'');
+  if(!S.auto){$('cur').textContent=(LABEL[mid]||((e?e.name:eid)+' · '+mid))+(isAgent(mid)?'  (agent-capable)':'');
    const keep=S.chat&&S.chat.model===mid&&typeof S.chat.agent==='boolean';$('agent').checked=keep?S.chat.agent:agentDefault(mid);if(S.chat)S.chat.agent=$('agent').checked}
-  if(S.chat.messages.length===0){showChat()}
+  if(S.chat.messages.length===0)showChat();
   S.chat.engine=eid;S.chat.model=mid;if(S.chat.messages.length)saveChat(S.chat);
   await refresh();
  }finally{S.switching=false}
@@ -370,6 +435,10 @@ function preferDocxPath(path,userText){
 
 
 function chatNote(t){const n=document.createElement('div');n.className='attnote';n.textContent=t;const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';c.appendChild(n);c.scrollTop=c.scrollHeight}
+function switchNote(t){ // Dec 11 (Tara): one quiet line in the chat. Not stored on the chat, so it is never sent to a model.
+ if(!S.chat||!S.chat.messages||!S.chat.messages.length)return;
+ document.querySelectorAll('#chat .switchnote').forEach(n=>n.remove());
+ const n=document.createElement('div');n.className='attnote switchnote';n.textContent=t;const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';c.appendChild(n);c.scrollTop=c.scrollHeight}
 function haveModel(eid){return (S.models[eid]||[]).length>0}
 // ---- Picture routing (Oct 27): with a picture attached Auto picks the BEST model that can see pictures, on any engine. ----
 // Ranking, best first (only models that are installed/listed; an engine that is off still lists what it has, and Switchboard starts it on pick):
@@ -434,7 +503,7 @@ autoRoute=function(text){const base=_autoRouteBase(text);if(base.why!=='quick ch
  const a=appleCheck(text);return a.ok?{e:'apple',m:ALIAS.apple,name:'Apple (built-in)',agent:false,why:'plain short chat'}:base};
 function appleFallback(text,reason){const b=_autoRouteBase(text);return {...b,agent:!!b.agent||isAgent(b.m),why:b.why+(reason?' · '+reason:'')}}
 async function autoSwitch(text){
- const ch=S.chat;let r=ch&&ch.lock;
+ const ch=S.chat;let r=ch&&ch.lock;const wasSel=S.sel?{e:S.sel.e,m:S.sel.m}:null;
  // A chat locked to Apple moves to the usual model once it stops being plain and short (Apple can't hold more).
  if(r&&r.e==='apple'){const a=appleCheck(text);if(!a.ok){ch.lock=null;r=appleFallback(text,'moved off Apple: '+a.why)}}
  if(r&&hasPic()&&!isVision(r.m)){const v=visionRoute();if(v){ch.lock=null;r=null}} // a chat locked to a text-only model moves to a picture-capable one when a picture arrives
@@ -455,10 +524,10 @@ async function autoSwitch(text){
  if(r.e==='bonsai25'&&(!S.sel||S.sel.e!=='bonsai25')){ // Nov 27: Bonsai 2.5 didn't start: use Bonsai 9B and don't try Bonsai 2.5 again this session
   S.b25Down=true;if(S.chat&&S.chat.lock&&S.chat.lock.e==='bonsai25')S.chat.lock=null;
   r=autoRoute(text);r={...r,agent:!!r.agent||isAgent(r.m),why:r.why+' · Bonsai 2.5 did not start'};S.lastAuto=r;status('Auto: Bonsai 2.5 did not start, switching to '+r.name+'…');await pick(r.e,r.m,true);status('')}
- if(!S.sel||S.sel.e!==r.e){return null}
+ if(!S.sel||S.sel.e!==r.e){if(wasSel&&(!S.sel||S.sel.e===wasSel.e))await restoreEngine(wasSel);return null} // Dec 11 (Tara): if nothing started, put the previous model back
  if(noVis)chatNote('No picture-capable model is available, so Photo Reader described it.');
  if(S.chat&&!S.chat.lock)S.chat.lock={e:r.e,m:r.m,name:r.name,why:r.why,agent:r.agent}; // after pick(): pick may swap in a fresh empty chat
- $('agent').checked=!!r.agent;$('cur').textContent='Auto · locked to '+r.name+' for this chat';agentUI();return r}
+ $('agent').checked=!!r.agent;$('cur').textContent=autoTitle(r);agentUI();updateChip();return r}
 function showPreNote(){if(S.preNote){addMsg('assistant',S.preNote,'Instant command (no model)');S.preNote=null}}
 window.__undoDone=m=>{if(!S.chat)newChat();addMsg('assistant',m)};
 const UNDO_RX=/^\s*(please\s+)?undo(\s+(that|it|the\s+last(\s+(action|change|move))?|last(\s+(action|change|move))?))?\s*[.!]?\s*$/i;
@@ -486,10 +555,11 @@ async function pictureGate(cam){
  if(S.sel&&isVision(S.sel.m))return true; // a picture-capable model she picked herself: keep it
  // text-only (or no) model picked: the camera button always moves to the best picture-capable model; the paperclip does too when Photo Reader is stopped
  if(v&&(cam||!S.sel||!(await photoUp()))){
-  const was=S.sel?S.sel.m:null;let w=v;
-  await pick(w.e,w.m);
-  if((!S.sel||S.sel.m!==w.m)&&w.e==='lfm3vl'){S.lfmDown=true;const v2=visionRoute();if(v2){w=v2;await pick(w.e,w.m)}} // LFM3-VL did not start: Bonsai (next in the ranking)
-  if(!S.sel||S.sel.m!==w.m)return false;
+  const was=S.sel?S.sel.m:null;let w=v;const wasSel=S.sel?{e:S.sel.e,m:S.sel.m}:null;
+  S.holdEngine=true;try{await pick(w.e,w.m);
+   if((!S.sel||S.sel.m!==w.m)&&w.e==='lfm3vl'){S.lfmDown=true;const v2=visionRoute();if(v2){w=v2;await pick(w.e,w.m)}}} // LFM3-VL did not start: Bonsai (next in the ranking)
+  finally{S.holdEngine=false}
+  if(!S.sel||S.sel.m!==w.m){if(wasSel&&S.sel&&S.sel.e===wasSel.e)await restoreEngine(wasSel);return false}
   chatNote((was?was+' can\'t see pictures, so ':'')+'switched to '+w.name+'.');return true}
  if(!v&&!(await photoUp())){addMsg('err',PHOTO_DEAD);return false}
  return true}
