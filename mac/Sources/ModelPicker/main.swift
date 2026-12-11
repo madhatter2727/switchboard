@@ -46,6 +46,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKScriptMessageHa
             let (_, _) = (0, 0)
             let ids = modelIds(ENGINE_DEFS.first { $0.id == eng } ?? ENGINE_DEFS[0])
             return ["lines": ids]
+        case "upstream":   // Dec 11 (Tara): read-only. The page asks for the engine's real model id (Spark's folder) so no home path sits in app.js.
+            return ["model": upstreamModel(ENGINE_DEFS.first { $0.id == eng } ?? ENGINE_DEFS[0], SINGLE_ALIAS[eng] ?? "")]
         case "saveChat":
             if let id = d["id"] as? String, let t = d["json"] as? String, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) {
                 try? t.write(toFile: CHATS + "/" + id + ".json", atomically: true, encoding: .utf8) }

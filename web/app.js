@@ -25,7 +25,7 @@ let BIGBRAIN_AGENT=true; // Nov 13: passed the tool-call test (Desktop/Downloads
 // Big Brain is agent-capable but starts with Agent mode OFF (an agent turn re-reads ~6-8K tokens, about 2-3 minutes on this Mac);
 // it switches Agent mode on by itself when a message is about the Mac or the web (needMac/needWeb), like Auto does.
 const agentDefault=m=>isAgent(m)&&!/gemma-4-26b-a4b/i.test(m||'');
-const UPSTREAM={spark:'/Users/madhatter2727/MLXModels/Spark-X2.5-4B-MLX-4bit'};
+const UPSTREAM={}; // Dec 11 (Tara): Spark's real folder is filled at startup by act('upstream','spark'). No home-folder path lives in this file.
 const up=(e,m)=>UPSTREAM[e]||m;
 // Nov 2 (Tara, 4:51 PM ET): a lean model list. These are hidden from the list only: their files stay on disk, the 7777 helper still serves them
 // (Ask My Mac uses Spark), and Switchboard no longer checks hidden engines. Undo: take a name out of these two lines and reinstall.
@@ -91,6 +91,11 @@ async function digest(text,label,question,eid,m,progress,depth=0){
  if(all.length>size&&depth<6)all=await digest(all,label,question,eid,m,progress,depth+1);
  return all}
 function lockLabel(L){return 'Auto picked '+L.name+' ('+L.why+') · locked for this chat'}
+// Dec 11 (Tara): the same friendly name the header uses. A hand-picked reply says "Answered by" that name. Auto keeps lockLabel.
+function friendlyModel(e,m){const eng=ENGINES.find(x=>x.id===e);return LABEL[m]||((eng?eng.name:(e||''))+' · '+(m||''))}
+function answeredBy(e,m){if(!e||!m)return '';return 'Answered by '+friendlyModel(e,m)}
+function replyModel(e,m){if(e==null&&S.sel){e=S.sel.e;m=S.sel.m}if(!e||!m)return undefined;return {e,m,name:friendlyModel(e,m)}}
+function viaShown(via,mo){if(via)return via;if(mo&&mo.via)return mo.via;if(mo&&mo.model&&mo.model.name)return 'Answered by '+mo.model.name;return ''}
 // ---- Beauty M1: model look (icon colours + "good for" tags). Visual only: nothing here touches routing. ----
 const BRANDS=[[/apple/i,'apple','#8DB8F0'],[/bonsai/i,'bonsai','#86CFAE'],[/raptor/i,'raptor','#B9A3EE'],[/spark/i,'spark','#F6B98A'],
  [/3d[- ]coder|little3d/i,'gem','#C5D4F8'], // Nov 1: diamond mark (the cube-like icon already in the set); before /qwen/ so this model does not take the pink one
@@ -170,7 +175,7 @@ function saveChat(c){c.updated=Date.now();act('saveChat','',{id:c.id,json:JSON.s
 function newChat(){S.chat={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'New chat',created:Date.now(),updated:Date.now(),engine:S.auto?null:S.sel?.e||null,model:S.auto?null:S.sel?.m||null,auto:S.auto,lock:null,agent:S.auto?false:(S.sel?agentDefault(S.sel.m):undefined),messages:[],saved:false};if(S.auto){$('cur').textContent=AUTOCUR;$('agent').checked=false}if(!S.auto&&S.sel)$('agent').checked=isAgent(S.sel.m);showChat();agentUI()}
 function showChat(){const c=$('chat');c.innerHTML='';
  if(!S.chat||!S.chat.messages.length)c.innerHTML='<div class="empty"><div class="wlogo">'+LOGO(64)+'</div><h2>What shall we do today?</h2><p>'+(S.auto?'Ready. Just type what you want. Auto picks the right model for you.':S.sel?'Ready. Say hi to '+esc(S.sel.m)+'.':'Pick a model on the left, then say hi.')+'</p></div>';
- else{S.hist=true;try{S.chat.messages.forEach(m=>m.role==='step'?addStep(m):addMsg(m.role==='user'?'user':'assistant',m.content,m.via,m))}finally{S.hist=false}}renderChats();updateChip()}
+ else{S.hist=true;try{S.chat.messages.forEach(m=>m.role==='step'?addStep(m):addMsg(m.role==='user'?'user':'assistant',m.content,m.role==='assistant'?viaShown(m.via,m):m.via,m))}finally{S.hist=false}}renderChats();updateChip()} // Dec 11 (Tara): a saved reply with no footer still says who answered, when the model was stored. Older chats stay unlabeled.
 function renderChats(){const box=$('chats');box.innerHTML='';
  if(!S.chats.length)box.innerHTML='<div class="sub" style="margin-left:0">No saved chats yet.</div>';
  for(const c of S.chats){const d=document.createElement('div');d.className='ch'+(S.chat&&S.chat.id===c.id?' sel':'');
@@ -324,7 +329,7 @@ function decorate(d,ts,raw){d.querySelectorAll(':scope>.mtime,:scope>.cpy,:scope
  b.onclick=async e=>{e.stopPropagation();if(await copyText(rawOf(d))){b.classList.add('done');b.innerHTML=IC('check',15);b.title='Copied';setTimeout(()=>{b.classList.remove('done');b.innerHTML=IC('copy',15);b.title='Copy'},1400)}};d.appendChild(b)}
 function stripThink(t){t=String(t||'').replace(/<think>[\s\S]*?<\/think>\s*/gi,'');const k=t.toLowerCase().lastIndexOf('</think>');return k>=0?t.slice(k+8).replace(/^\s+/,''):t} // Nov 1: closed <think>…</think> was left in the reply before
 function htmlReply(t){t=stripThink(t);if(!t||/```/.test(t))return t;const s=t.trim(),i=s.search(/<!doctype html\b|<html(?:\s[^>]*)?>/i);if(i<0)return t;const lead=s.slice(0,i).trim(),body=s.slice(i);if(lead.length>240||/<[a-z!]/i.test(lead))return t;if((body.match(/<\/?[a-z!][^>]*>/gi)||[]).length<4||!/<\/html\s*>|<body[\s>]/i.test(body))return t;return (lead?lead+'\n\n':'')+'```html\n'+body.trim()+'\n```'} // Nov 1: bare HTML doc (one sentence first is ok) Plays like a ```html fence
-function addMsg(cls,text,via,mo){const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';const d=document.createElement('div');d.className='msg '+cls;
+function addMsg(cls,text,via,mo){if(cls==='assistant')via=viaShown(via,mo);const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';const d=document.createElement('div');d.className='msg '+cls; // Dec 11 (Tara): errors and notes are not 'assistant' with a model, so they get no "Answered by" line
  if(cls==='assistant')text=htmlReply(text);
  if(cls==='assistant'&&/```/.test(text||''))richText(d,text,mo);else if(cls==='assistant')mdInto(d,text);else d.textContent=text;
  if(mo&&mo.atts&&mo.atts.length){const r=document.createElement('div');r.className='attrow';mo.atts.forEach(a=>{const c=document.createElement('span');c.className='chip';c.innerHTML=IC(a.kind==='image'?'img':'doc',14);c.append(' '+a.name);r.appendChild(c)});d.appendChild(r)}
@@ -499,7 +504,7 @@ async function send(text){warmKokoro();
  if(!(await pictureGate(S.camSend)))return '';
  let via='';
  if(S.auto){S.chat.auto=true;if(S.busy||S.switching)return '';const r=await autoSwitch(text);if(!r){addMsg('err','Auto could not start a model. Try picking one yourself.');return ''}via=lockLabel(r)}
- else via='';
+ else via=S.sel?answeredBy(S.sel.e,S.sel.m):''; // Dec 11 (Tara): a model picked by hand still says who answered. Auto's sentence stays as it is.
  S.via=via;
  if(!S.sel){addMsg('err','Pick a model first.');return ''}
  if(S.needTools){S.needTools=false;if(isAgent(S.sel.m)){$('agent').checked=true;agentUI()}}
@@ -545,7 +550,7 @@ async function send(text){warmKokoro();
      if(errored&&S.auto&&S.sel&&S.sel.e==='lfm3vl'&&ch.lock&&ch.lock.e==='lfm3vl'&&!ch.lfmFailed&&!gotAny&&(um.atts||[]).every(x=>x.kind==='image'&&S.imgCache[x.path])){ // LFM3-VL errored: redo this turn once on Bonsai, with the same pictures put back
        S.att=(um.atts||[]).map(x=>({...x,dataURL:S.imgCache[x.path]}));renderAtts();ch.lfmFailed=true;ch.lock=null;const k=ch.messages.lastIndexOf(um);if(k>=0)ch.messages.splice(k,1);ub.remove();out.remove();S.busy=false;$('send').hidden=false;$('stop').hidden=true;
        status('LFM3-VL had a problem, trying Bonsai…');resolve(send(text));return}
-     if(!errored){acc=stripThink(acc);if(webSteps&&acc.trim())acc=withSources(acc,webSteps);if(S.sel&&S.sel.e==='little3d')via=(via?via+' · ':'')+(l3think?'Think harder':'Quick mode')+' · '+l3Fmt(Date.now()-t0s);if(!gotAny||!acc.trim())out.textContent=l3think?'The 3D Coder thought for '+l3Fmt(Date.now()-t0s)+' but ran out of room before writing the scene. Try again, or turn Think harder off for a quick scene.':'(no answer came back)';else{const mo={role:'assistant',content:acc,via:via||undefined,ts:Date.now()};if(S.sel&&S.sel.e==='little3d')mo.l3=true;ch.messages.push(mo);const shown=htmlReply(acc);if(/```/.test(shown)){out.textContent='';richText(out,shown,mo)}else{out.textContent='';mdInto(out,shown)}tagVia(out,via);decorate(out,mo.ts,acc);saveChat(ch);if(mo.l3)setTimeout(()=>l3Attach(out,mo,true),0)}}
+     if(!errored){acc=stripThink(acc);if(webSteps&&acc.trim())acc=withSources(acc,webSteps);if(S.sel&&S.sel.e==='little3d')via=(via?via+' · ':'')+(l3think?'Think harder':'Quick mode')+' · '+l3Fmt(Date.now()-t0s);if(!gotAny||!acc.trim())out.textContent=l3think?'The 3D Coder thought for '+l3Fmt(Date.now()-t0s)+' but ran out of room before writing the scene. Try again, or turn Think harder off for a quick scene.':'(no answer came back)';else{const mo={role:'assistant',content:acc,via:via||undefined,model:replyModel(),ts:Date.now()};if(S.sel&&S.sel.e==='little3d')mo.l3=true;ch.messages.push(mo);const shown=htmlReply(acc);if(/```/.test(shown)){out.textContent='';richText(out,shown,mo)}else{out.textContent='';mdInto(out,shown)}tagVia(out,via);decorate(out,mo.ts,acc);saveChat(ch);if(mo.l3)setTimeout(()=>l3Attach(out,mo,true),0)}}
      S.busy=false;$('send').hidden=false;$('stop').hidden=true;resolve(acc)}};
   window.webkit.messageHandlers.stream.postMessage({id,url:e.base+'/chat/completions',body:JSON.stringify(body)});}catch(err){out.className='msg err';out.textContent='Could not finish reading your long message: '+err.message;S.busy=false;$('send').hidden=false;$('stop').hidden=true;resolve('')}
  })}
@@ -574,7 +579,8 @@ window.__selftest_auto=async(qs)=>{await boot;const out=[];
   // auto-approve nothing: file tasks here are read-only questions
   reply=await p;out.push({q,picked:S.lastAuto&&S.lastAuto.name,why:S.lastAuto&&S.lastAuto.why,engine:S.sel&&S.sel.e,agent:$('agent').checked,label:(document.querySelector('#chat .msg.assistant .via')||{}).textContent||null,reply:String(reply).slice(0,160),ms:Date.now()-t})}
  return JSON.stringify(out,null,1)};
-const boot=(async()=>{try{const p=await act('prefsGet','',{key:'collapsed'});if(Array.isArray(p.value))S.collapsed=new Set(p.value)}catch{}try{const v=await act('prefsGet','',{key:'readAloudVoice'});if(v&&RA_VOICE_IDS.has(v.value))S.readAloudVoice=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudSpeed'});if(v&&RA_SPEEDS.includes(v.value))S.readAloudSpeed=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudUsed'});S.readAloudUsed=!!(v&&v.value===true)}catch{}try{const v=await act('prefsGet','',{key:'talkPatient'});S.talkPatient=!!(v&&v.value===true);talkApplyPause()}catch{}warmKokoro();await loadChats();newChat();await refresh()})();
+// Dec 11 (Tara): ask the app for Spark's folder. Does not wait, and a failure leaves UPSTREAM empty (the alias is sent instead).
+const boot=(async()=>{act('upstream','spark').then(u=>{if(u&&u.model)UPSTREAM.spark=u.model}).catch(()=>{});try{const p=await act('prefsGet','',{key:'collapsed'});if(Array.isArray(p.value))S.collapsed=new Set(p.value)}catch{}try{const v=await act('prefsGet','',{key:'readAloudVoice'});if(v&&RA_VOICE_IDS.has(v.value))S.readAloudVoice=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudSpeed'});if(v&&RA_SPEEDS.includes(v.value))S.readAloudSpeed=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudUsed'});S.readAloudUsed=!!(v&&v.value===true)}catch{}try{const v=await act('prefsGet','',{key:'talkPatient'});S.talkPatient=!!(v&&v.value===true);talkApplyPause()}catch{}warmKokoro();await loadChats();newChat();await refresh()})();
 setInterval(()=>{if(!S.switching&&!S.busy)refresh()},6000);
 
 // ---------- Agent mode ----------
@@ -750,7 +756,7 @@ async function sendAgent(text){
    if(step===MAXSTEP-1)final='I used '+MAXSTEP+' tool steps in a row and paused so I do not loop forever. Say "continue" and I will keep going.';
   }
  }finally{
-  clearInterval(tick);wait.remove();final=withSources(final,ch.messages.slice(turnFrom));const mo={role:'assistant',content:final,via:S.via||undefined,ts:Date.now()};const made=madeOf(ch.messages.slice(turnFrom));if(made.length)mo.made=made;const wf=webFilesOf(ch.messages.slice(turnFrom));if(wf.length)mo.webFiles=wf;
+  clearInterval(tick);wait.remove();final=withSources(final,ch.messages.slice(turnFrom));const mo={role:'assistant',content:final,via:S.via||undefined,model:replyModel(),ts:Date.now()};const made=madeOf(ch.messages.slice(turnFrom));if(made.length)mo.made=made;const wf=webFilesOf(ch.messages.slice(turnFrom));if(wf.length)mo.webFiles=wf;
   addMsg('assistant',final,S.via,mo);ch.messages.push(mo);saveChat(ch);
   S.busy=false;$('send').hidden=false;$('stop').hidden=true}
  return final}
@@ -1084,7 +1090,7 @@ window.__selftest=async(mode,eid,mid)=>{if(mode!=='m3')return _st10(mode,eid,mid
  S.chat=null;newChat();await pick(eid,mid);$('agent').checked=false;agentUI();await paste();out.note2=($('atts').querySelector('.attnote')||{}).textContent||null;
  t=Date.now();out.blindReply=await send('What words are in this picture?');out.blindMs=Date.now()-t;out.blindAttText=(S.chat.messages.find(m=>m.atts)||{}).attText;
  // 3) PDF attached in full + remove x works
- S.chat=null;newChat();addAtt(await act('attachPath','',{path:'/Users/madhatter2727/Projects/model-picker/test-sandbox/docs/big-60kb.pdf'}));addAtt(await act('attachPath','',{path:'/Users/madhatter2727/Projects/model-picker/test-sandbox/docs/big-60kb.pdf'}));out.chipsBeforeRemove=S.att.length;
+ S.chat=null;newChat();addAtt(await act('attachPath','',{path:'~/Projects/model-picker/test-sandbox/docs/big-60kb.pdf'}));addAtt(await act('attachPath','',{path:'~/Projects/model-picker/test-sandbox/docs/big-60kb.pdf'}));out.chipsBeforeRemove=S.att.length;
  document.querySelector('#atts .chip .x').click();out.chipsAfterRemove=S.att.length;out.pdfChars=S.att[0]&&S.att[0].chars;
  t=Date.now();out.pdfReply=await send('What is this document about? Also quote its very last sentence.');out.pdfMs=Date.now()-t;
  const um=S.chat.messages.find(m=>m.atts);out.pdfAttTextHead=um&&um.attText.slice(0,200);out.pdfAttTextLen=um&&um.attText.length;
@@ -1195,7 +1201,7 @@ async function readDoc(path,name){
  out.remove();const r=s.result||{};
  if(s.state==='error'&&!r.read){addMsg('err',s.note||'The document reader could not read it.');return}
  const msg=(s.state==='stopped'?'Stopped. ':'Done. ')+'Read '+(r.read||0)+' of '+(r.pages||s.total)+' pages of "'+name+'"'+(s.avgSecs?' (about '+Math.round(s.avgSecs)+' s a page)':'')+(s.failed?'. '+s.failed+' pages could not be read':'')+'. The text is saved, and you can open it below.\n\nAsk me anything about it in this chat. I\'ll answer from the pages and say which page each fact is on.'+(s.preview?'\n\nStart of the text:\n'+s.preview+(s.preview.length>=1500?' …':''):'');
- const am={role:'assistant',content:msg,via:'LightOnOCR-3 (document reader, on this Mac)',ts:Date.now(),docOpen:r.openMd};
+ const am={role:'assistant',content:msg,via:'LightOnOCR-3 (document reader, on this Mac)',model:{e:'ocr',m:'lightonocr',name:'LightOnOCR-3'},ts:Date.now(),docOpen:r.openMd}; // Dec 11 (Tara): remember who answered
  ch.messages.push(am);ch.doc={id:s.id,name,path,read:r.read,pages:r.pages};saveChat(ch);addMsg('assistant',msg,am.via,am)}
 const _stopD=$('stop').onclick;$('stop').onclick=()=>{if(S.docReading){act('docStop','');status('Stopping after this page…');setTimeout(()=>status(''),4000);return}if(_stopD)_stopD()};
 async function sendDoc(text){
@@ -1220,7 +1226,7 @@ async function sendDoc(text){
    else if(ev.type==='error')err=ev.text;
    else if(ev.type==='done'){delete pending[id];S.busy=false;$('send').hidden=false;$('stop').hidden=true;out.remove();
     if(!acc&&err){addMsg('err',err);resolve('');return}
-    const am={role:'assistant',content:acc||'(no answer)',via,ts:Date.now(),docQ:true};ch.messages.push(am);saveChat(ch);addMsg('assistant',am.content,via,am);resolve(acc)}};
+    const am={role:'assistant',content:acc||'(no answer)',via,model:replyModel('lfm3text',ALIAS.lfm3text),ts:Date.now(),docQ:true};ch.messages.push(am);saveChat(ch);addMsg('assistant',am.content,via,am);resolve(acc)}};
   window.webkit.messageHandlers.stream.postMessage({id,url:'http://127.0.0.1:8110/v1/chat/completions',body:JSON.stringify(body)})})}
 const _sendDoc0=send;send=function(t){if(S.chat&&S.chat.doc&&!S.att.length&&!S.busy&&!S.switching)return sendDoc(t);return _sendDoc0(t)};
 // selftest docchip: attach a PDF (like the paperclip) and show its "Read pages" button. Reads nothing, sends nothing.

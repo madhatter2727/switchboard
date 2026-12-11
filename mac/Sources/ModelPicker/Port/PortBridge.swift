@@ -177,7 +177,8 @@ enum PortTools {
             let paths = mainSync { Attachments.pick() }
             return ["files": paths.map { Attachments.info($0, real: true) }]
         case "attachPath":
-            let p = d["path"] as? String ?? ""
+            let raw = d["path"] as? String ?? ""
+            let p = raw.hasPrefix("~/") ? (raw as NSString).expandingTildeInPath : raw   // Dec 11 (Tara): a leading ~/ works (the selftest PDF). Other paths stay as given.
             guard FileManager.default.fileExists(atPath: p) else { return ["ok": false, "err": "No file at \(p)."] }
             return Attachments.info(p, real: true)
         case "attachClipboard":   // Cmd+V fallback: read pictures or copied Finder files straight from the Mac clipboard
