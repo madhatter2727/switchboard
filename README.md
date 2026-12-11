@@ -1,52 +1,118 @@
 # Switchboard
 
-Switchboard is a Mac app for chatting with AI models that run **on your own computer**. Nothing goes to the cloud. You pick a model, or let **Auto** pick one, and talk to it in one simple chat window. (Switchboard used to be called Model Picker.)
+**A local-first macOS AI workspace.** One native chat window for every AI model running on your Mac, with an **Auto** mode that picks the right model for each job, voice input and output, notes, and safe, undoable control of your files, calendar, reminders and documents. Nothing is sent to the cloud.
 
-## What it does
+> Formerly called *Model Picker*. Built for Apple Silicon Macs.
 
-- **One chat, many models.** It shows every local model in one list, grouped by the app that runs it (Osaurus, Ollama, LM Studio, or Switchboard's own small servers). You can collapse each group except Auto.
-- **Auto.** It picks the best model for the chat once and keeps it for the whole chat. Pictures go to a model that can see.
-- **Pictures and files.** You can paste a picture (Cmd+V), drag files in, or click 📎. PDFs, Word files and text files are read all the way to the end, never cut off.
-- **Vision.** LFM3-VL 2B is the first picture reader (Auto, the camera button and the paperclip), then Bonsai 2 4B, Bonsai 2 9B, Gemma 4 and any other picture model. If LFM3-VL won't start or errors, Bonsai takes over. Photo Reader (port 8093) is only the last resort, for when nothing else can see.
-- **Saves memory while idle.** Switchboard's own model servers (LFM3, Bonsai, Spark, Apple, and the Read aloud voice) stop by themselves after 15 minutes with no messages and start again on the next one. Osaurus, Ollama, LM Studio, Magnitude and other apps are never stopped by this.
-- **Hands on your Mac.** Tool-capable models can find, open, copy, move, rename and trash files, and create or edit documents. Anything that changes a file asks for your Approve first, and Undo reverses the last action.
-- **Playable results.** When a chat builds a game or web page, it's saved as a real file and gets a green ▶ Play button.
-- **Read aloud.** Each assistant reply has a Read aloud button. It speaks the reply with the Kokoro voice on this Mac (Heart by default; Michael is the male option in Settings), skips code blocks, and starts playing quickly even on long replies. The voice helper starts on the first click and stops after 15 minutes idle.
-- **Saves memory.** An engine app (Osaurus, Ollama, LM Studio) opens only when the chosen model needs it, at most once. When you quit Switchboard, and Ask My Mac isn't open, the models it started shut down. Closing the window keeps it in the menu bar; Quit stops the models.
-- **Delete all chats** clears your history in one click.
+## Why it exists
 
-## The models
+Running models locally usually means juggling several apps (Osaurus, Ollama, LM Studio, plain `llama.cpp` servers), each with its own window and its own idea of what is loaded. Switchboard puts them behind one chat screen, decides which model fits the task, starts engines only when they are needed, and shuts them down when they are idle so the machine stays usable.
 
-| Model | Runs on | Sees pictures |
-|---|---|---|
-| LFM3-VL 2B (Liquid AI, Auto's first picture reader) | Switchboard server (own llama.cpp copy, `~/Models/lfm3/start.sh vl`), port 8111 | Yes |
-| LFM3 1.7B (Liquid AI, long documents, manual pick) | Switchboard server (`~/Models/lfm3/start.sh text`), port 8110 | No |
-| Bonsai 2 4B (Auto's usual quick-chat pick, picture backup) | Switchboard server, port 8097 | Yes |
-| Bonsai 2 9B (Auto's coding pick) | Switchboard server, port 8098 | Yes |
-| Bonsai 2.5 27B (Ternary) (**pulled from Switchboard on the Air Nov 27**: hidden, never started; files kept for the Mac mini) | Switchboard server (Prism llama-server b12178, `~/Models/switchboard-bonsai25/start.sh`), port 8126 | Yes |
-| Qwen3.5 4B 3D Coder (Auto's 3D pick) | shared with Little 3D Scene Maker, port 8117, started on demand | No |
-| Raptor 0.7 4B (Auto's files/calendar/web pick; newest Raptor), Raptor 0.6 4B (still listed), Qwen3.5 9B (hand pick only) | Osaurus 1.0.5 (port 1337) | Qwen 9B yes |
-| Apple (built-in), `apple-builtin` | Apple Brain helper, port 8100 ([apple-brain](https://github.com/madhatter2727/apple-brain)). Started only when you or Auto pick it, stopped when Switchboard quits. Auto uses it only for plain, short chat: no attachments, files, app control, coding or long reasoning, and the chat plus reply under ~2,500 tokens. If it won't start or errors, Auto falls back once to its usual pick. Chat only. | No |
+## Key features
 
-Hidden from the list since Nov 2 (files kept, easy to undo in `web/app.js` `HIDDEN_ENGINES` / `HIDDEN_MODELS`): Spark, Bonsai 2 27B, Heretic 9B, the Osaurus duplicates and non-chat entries, and the LM Studio, Magnitude and Ollama engines. The 7777 helper still serves them (Ask My Mac uses Spark).
+**Model routing**
+- **Auto mode** chooses a model once per chat from the content of the request: pictures go to a vision model, code to a coding model, file/calendar/web tasks to an agent-capable model, and quick or long-form writing to a small or larger model respectively.
+- One list of every local model, grouped by the engine that runs it. You can always hand-pick a model; clicking Auto switches the chat back.
+- Engines it starts itself are stopped after 15 idle minutes and on quit. Apps it did not start are never stopped.
+- An OpenAI-compatible helper on `127.0.0.1:7777` exposes the same routing (`auto` model) to other local tools.
 
-## How it fits together
+**Voice**
+- **Read aloud** speaks any reply with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) running locally, skips code blocks, and starts playing quickly on long replies.
+- **Talk mode** is hands-free conversation using Apple's on-device speech recognition (macOS 26 `SpeechAnalyzer`), with an adjustable pause length.
+- Dictation into the chat box via the mic button.
 
-- `mac/` is the Swift Mac app: window, menu-bar icon, quick-chat popover and settings.
-- `web/` is the chat screen itself (`app.js`, `index.html`, `style.css`).
-- A small helper runs in the background on `127.0.0.1:7777` (LaunchAgent `com.tara.modelpicker.proxy`). It routes each message to the right model, and other apps, like Ask My Mac, can use it too. Model `auto` there uses Auto's rules (pictures, coding, files and tools, quick chat), but never Apple (built-in). Try `Switchboard --route-auto 'BODY_JSON'` to see the pick without sending anything.
-- Chats and settings live in `~/Library/Application Support/Model Picker/`. The folder keeps its old name so nothing was lost in the rename.
-- `bench/` and `test-sandbox/` hold speed tests and test scripts. `examples/` holds a sample game.
+**Notes**
+- Record a voice note, get an on-device transcript, edit and save it, search your notes, and ask questions answered only from your own notes.
 
-## Install or update
+**Search my files**
+- Add folders and search them by meaning and by exact words. A local SQLite index (FTS5 plus embeddings) is built in place; files are never copied or moved.
+
+**Hands on your Mac, with guardrails**
+- Tool-capable models can find, open, copy, move, rename, make folders and trash files, and add calendar events and reminders.
+- Every action that changes something shows an **Approve** card first. **Undo** reverses the last action. Nothing is ever permanently deleted: files go to the Trash.
+- File access is restricted to your home folder and refuses `~/Library`, hidden folders and system locations.
+
+**Documents**
+- Reads PDFs (including scanned pages via a local OCR model), Word and text files, spreadsheets, and Keynote / Numbers files in full.
+- Creates Word-compatible documents, Excel `.xlsx` spreadsheets (including formulas), PDFs and `.pptx` slideshows (openable in Keynote) from a chat request.
+
+**Vision and web**
+- Paste or drag in pictures; a local vision model describes them.
+- Read-only web search and page reading, with no account or key.
+
+**In-app help**
+- A built-in "How to use Switchboard" page.
+
+## Architecture
+
+```
+┌───────────────────────────── Switchboard.app (Swift) ─────────────────────────────┐
+│  WKWebView chat UI (web/)  ◀── bridge ──▶  Swift services (mac/Sources/…)          │
+│                                                                                    │
+│  Auto router · tool runner · Approve / Undo log · PathGuard · Calendar / Reminders │
+│  Talk / dictation · Notes · File search index · Document readers & writers         │
+└───────────────┬───────────────────────────────┬────────────────────────────────────┘
+                │ OpenAI-style HTTP             │ 127.0.0.1:7777 routing helper
+                ▼                               ▼
+   Local engines (loopback only)        Other local apps can reuse Auto
+   Osaurus · Ollama · LM Studio · llama.cpp servers · MLX
+   Kokoro (read aloud) · speech-to-text (notes) · OCR · embeddings
+```
+
+```
+mac/                     Swift package: native app, tool layer, local HTTP helper
+  Sources/ModelPicker/     app, proxy/router, file and calendar tools, documents, speech
+  *-engine/, *-start.sh    launch scripts for Switchboard's own local servers
+  install-app.sh           builds and installs the app bundle
+web/                     chat UI (plain HTML/CSS/JS, no build step)
+bench/                   speed and tool-calling benchmarks used to pick models
+test-sandbox/            small fixtures and scripts for safe, throwaway testing
+examples/                sample output (a generated game)
+```
+
+Design notes:
+- The UI is plain web technology inside a native shell, so interface changes need no build step.
+- Everything binds to `127.0.0.1`; no outbound traffic except the optional web-search tool.
+- Document formats (`.xlsx`, `.pptx`, ZIP/XML packaging, DEFLATE reading) are implemented in Swift with no third-party libraries.
+- Changing actions go through a single plan → approve → execute → undo-log path.
+
+## Requirements
+
+- Apple Silicon Mac, macOS 14 or later. Talk mode and on-device dictation use macOS 26 speech APIs.
+- Swift command-line tools (`xcode-select --install`).
+- At least one local model engine, for example [Osaurus](https://osaurus.ai), [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai) or a `llama.cpp` server. Model weights are **not** stored in this repo.
+- Optional engines for voice, OCR and file search (Kokoro, a speech-to-text model, an embedding model) are started from the scripts in `mac/`; their model files must be downloaded separately.
+
+## Build and run
 
 ```bash
-cd mac && ./install-app.sh
+git clone https://github.com/madhatter2727/switchboard.git
+cd switchboard/mac
+./install-app.sh
 open -n "$HOME/Applications/Switchboard.app"
 ```
 
-This needs the Swift command-line tools. Model files aren't stored in this repo; they live in `~/Models` and in each engine app.
+`install-app.sh` builds a release binary with SwiftPM, assembles `Switchboard.app` in `~/Applications`, and installs the background routing helper as a LaunchAgent. Some launch scripts reference model locations in `~/Models`; adjust them to match where your weights live.
+
+Useful commands once built:
+
+```bash
+Switchboard --route-auto 'BODY_JSON'   # show which model Auto would pick, sending nothing
+```
+
+## Project highlights
+
+- A routing layer that is deterministic and inspectable (keyword and capability rules), with a dry-run command.
+- Safe-by-default automation: allow-listed paths, explicit approval for every change, and a persistent undo log.
+- Prompt-cache friendly agent loop: the system prompt stays byte-identical across a chat so local engines can reuse their cache.
+- Resource-aware engine management: on-demand start, idle shutdown, and ownership tracking so it only stops what it started.
+- Zero-dependency Office/PDF writers and readers written directly against the file formats.
+- Roughly 9,000 lines of Swift and 2,400 lines of JavaScript.
 
 ## Privacy
 
-Everything runs locally. No keys, chats, photos or model files are kept in this repo.
+Everything runs on your Mac. Chats, notes, recordings and search indexes are stored locally in `~/Library/Application Support/Model Picker/` (the folder keeps its old name so upgrades keep your data). No keys, chats, photos or model files are kept in this repo.
+
+## Status
+
+An actively developed personal project. Milestone-by-milestone history is in the git log.
