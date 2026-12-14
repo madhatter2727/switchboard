@@ -11,7 +11,7 @@ enum AgentTools {
         var t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty || t.contains("\0") || t.contains("\n") { return nil }
         t = (t as NSString).expandingTildeInPath
-        // Small models sometimes guess the home folder (/Users/user/..., /home/user/...). Map it onto Tara's home.
+        // Small models sometimes guess the home folder (/Users/user/..., /home/user/...). Map it onto the user's home.
         if !t.hasPrefix(home + "/") && t != home, let m = t.range(of: "^/(Users|home)/[^/]+/", options: .regularExpression) { t = home + "/" + t[m.upperBound...] }
         if !t.hasPrefix("/") { t = home + "/" + t }
         // resolve symlinks on the deepest existing ancestor, so links cannot escape home

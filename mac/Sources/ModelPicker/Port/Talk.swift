@@ -2,7 +2,7 @@ import AVFoundation
 import Speech
 import WebKit
 
-/// Nov 13 (Tara's notes, item 2): hands-free Talk mode, listening side.
+/// Nov 13 (item 2): hands-free Talk mode, listening side.
 /// Uses the same on-device recognizer as the mic button (macOS 26 SpeechAnalyzer + SpeechTranscriber,
 /// en-US model already installed; nothing is downloaded or sent to the cloud). The page decides when the
 /// user has finished (a short pause with no new words) and calls talkStop to get the final text.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Local models run only while Switchboard or Ask My Mac is open (Tara, Oct 21).
+/// Local models run only while Switchboard or Ask My Mac is open (Oct 21).
 /// Every engine Switchboard starts (from the window or the 7777 helper) and every model it loads into a
 /// shared engine (Ollama, LM Studio, Magnitude) is written to owned-engines.json. When neither app is
 /// running, the 7777 helper stops exactly those, nothing else. Never touched: One Space's helpers
@@ -94,7 +94,7 @@ enum Owned {
     }
 }
 
-/// Idle auto-stop (Tara, Oct 29): Switchboard's OWN small model servers stop after 15 minutes with no chat requests,
+/// Idle auto-stop (Oct 29): Switchboard's OWN small model servers stop after 15 minutes with no chat requests,
 /// and start again on the next pick or message (the window and the 7777 helper both start an engine that is off).
 /// Only these. Never Osaurus, Ollama, LM Studio, Magnitude, Bark (8099), One Space (8080/8081), Photo Reader (8093). Port 8126 is Switchboard's Ternary Bonsai 2.5 27B.
 /// Only engines Switchboard itself started (listed under "started" in owned-engines.json) are ever stopped.

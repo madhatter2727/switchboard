@@ -225,7 +225,7 @@ body.dropping #chat{outline:3px dashed var(--coral);outline-offset:-8px}
 /* composer */
 #form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px;margin:6px 32px 22px;padding:8px 10px 8px 20px;background:var(--field);border:2px solid var(--line);border-radius:22px;box-shadow:2px 2px 0 var(--shadow)}
 #atts{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 4px}#atts:empty{display:none}
-/* Dec 11 (Tara): model pill sits on its own row so the text box and buttons stay put */
+/* Dec 11: model pill sits on its own row so the text box and buttons stay put */
 #modelSwitch{position:relative;flex:1 0 100%;display:flex;align-items:center;min-width:0;z-index:4;margin:0 0 2px}
 #modelPill{max-width:100%;padding:2px 8px 2px 3px;border-radius:999px;background:var(--card);box-shadow:none;gap:6px;font:800 13px var(--font);color:var(--ink)}
 #modelPill:hover{background:var(--hover);box-shadow:2px 2px 0 var(--shadow)}

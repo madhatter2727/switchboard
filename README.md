@@ -66,7 +66,6 @@ mac/                     Swift package: native app, tool layer, local HTTP helpe
   *-engine/, *-start.sh    launch scripts for Switchboard's own local servers
   install-app.sh           builds and installs the app bundle
 web/                     chat UI (plain HTML/CSS/JS, no build step)
-bench/                   speed and tool-calling benchmarks used to pick models
 test-sandbox/            small fixtures and scripts for safe, throwaway testing
 examples/                sample output (a generated game)
 ```
@@ -120,6 +119,23 @@ The built-in "How to use Switchboard" guide, including the "Change the model any
 
 ![Switchboard help guide](docs/switchboard-help.png)
 
+## Benchmark summary
+
+Final benchmark, Oct 18, 2026, on a 16 GB MacBook Air. Speed is shown as words per second and total seconds for each prompt. The folder lookup is a tool-calling test, shown as time and number of tool calls. The raw runs, retries, logs and generated outputs are kept outside this repo.
+
+| Model | Short post | Explanation | Logic puzzle | Folder lookup (tools) | Longer writing |
+|---|---|---|---|---|---|
+| Bonsai 4B | 45.6 words/s, 0.7 s | 55.4 words/s, 2.2 s | 31.8 words/s, 4.8 s | 6.6 s, 2 tool calls | 21.2 words/s, 15.9 s |
+| Gemma2 2B | 46.6 words/s, 2.0 s | 56.1 words/s, 1.6 s | 38.1 words/s, 2.3 s | 0.1 s, 0 tool calls | 30.3 words/s, 10.3 s |
+| Qwen3.5 2B | 58.3 words/s, 1.2 s | 59.0 words/s, 2.3 s | 41.1 words/s, 2.0 s | 10.9 s, 19 tool calls | 31.1 words/s, 21.4 s |
+| Gemma 4 E2B | 47.5 words/s, 7.4 s | 34.8 words/s, 2.7 s | 36.7 words/s, 6.1 s | 5.7 s, 1 tool calls | 23.6 words/s, 15.0 s |
+| Apple Foundation | 106.0 words/s, 2.0 s | 52.3 words/s, 2.1 s | 49.8 words/s, 1.7 s | 7.3 s, 3 tool calls | 32.6 words/s, 6.8 s |
+| Raptor 0.6 | 29.7 words/s, 2.8 s | 22.6 words/s, 5.3 s | 19.3 words/s, 6.9 s | 13.6 s, 2 tool calls | 5.3 words/s, 65.8 s |
+| Spark X2.5 | 40.6 words/s, 2.8 s | 31.5 words/s, 5.1 s | 20.1 words/s, 12.7 s | 15.5 s, 5 tool calls | 14.4 words/s, 39.7 s |
+| Qwen2.5-Coder 7B | 12.5 words/s, 4.7 s | 13.0 words/s, 8.3 s | 12.0 words/s, 12.5 s | 5.9 s, 0 tool calls | 10.2 words/s, 31.1 s |
+| Bonsai 9B | 31.9 words/s, 1.1 s | 21.5 words/s, 6.1 s | 15.4 words/s, 11.3 s | 25.6 s, 3 tool calls | 10.5 words/s, 39.2 s |
+| ornith 9B | 14.1 words/s, 11.3 s | 11.2 words/s, 12.8 s | 10.2 words/s, 61.3 s | 38.7 s, 11 tool calls | 5.7 words/s, 50.8 s |
+
 ## Milestones
 
 - Oct 21, 2026: Model Picker core: Auto routing, model groups, attachments, saved web pages, documents read in full, on-demand engines. Renamed to Switchboard.
@@ -136,6 +152,7 @@ The built-in "How to use Switchboard" guide, including the "Change the model any
 - Nov 23, 2026: M14 Notes flow, result rows with Undo/Open/Edit, Talk pause handling; M15 Talk restart, Auto by job size, Word docs; M16 truthful Reminders and Calendar Undo, today's date for every model, full slideshows.
 - Nov 25–27, 2026: Bonsai 2.5 27B added as a hand-pick model, then removed because it slowed the Mac; coding back on Bonsai 9B.
 - Dec 11, 2026: Home-folder paths removed from the web app; every reply shows which model answered; **mid-chat model switching** from a button above the message box or the sidebar, with the conversation kept; Help guide fix; README rewrite and milestone self-test.
+- Dec 14, 2026: GitHub upkeep. Personal name removed from code comments, the progress log moved out of the repo, raw benchmark runs moved out, and this benchmark summary added.
 
 ## Status
 

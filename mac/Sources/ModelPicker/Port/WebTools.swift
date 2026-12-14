@@ -1,6 +1,6 @@
 import Foundation
 
-/// Nov 13 (Tara's notes, item 5): two READ-ONLY web tools. No account, no key, nothing changes on the Mac,
+/// Nov 13 (item 5): two READ-ONLY web tools. No account, no key, nothing changes on the Mac,
 /// so they never need an Approve card.
 ///  - web_search: DuckDuckGo's plain HTML results page (html.duckduckgo.com, lite.duckduckgo.com as backup).
 ///  - read_web_page: fetches one public http(s) page and turns it into plain text.

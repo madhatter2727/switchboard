@@ -223,7 +223,7 @@ enum CalendarTools {
             if items.count == 1 { return items[0] }
         }
         // Never fall back to title+time. A second event with the same title and
-        // dates (Tara’s 8:54 Disney trip vs the earlier 5:23 one) would look like
+        // dates (two events with the same title at different times) would look like
         // a unique match and Undo would delete the wrong event.
         return nil
     }

@@ -46,7 +46,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKScriptMessageHa
             let (_, _) = (0, 0)
             let ids = modelIds(ENGINE_DEFS.first { $0.id == eng } ?? ENGINE_DEFS[0])
             return ["lines": ids]
-        case "upstream":   // Dec 11 (Tara): read-only. The page asks for the engine's real model id (Spark's folder) so no home path sits in app.js.
+        case "upstream":   // Dec 11: read-only. The page asks for the engine's real model id (Spark's folder) so no home path sits in app.js.
             return ["model": upstreamModel(ENGINE_DEFS.first { $0.id == eng } ?? ENGINE_DEFS[0], SINGLE_ALIAS[eng] ?? "")]
         case "saveChat":
             if let id = d["id"] as? String, let t = d["json"] as? String, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) {
@@ -271,7 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func validateMenuItem(_ i: NSMenuItem) -> Bool { if i.action == #selector(undoLastFromMenu) { return mainSync { UndoLog.hasEntries } }; return true }
     func setUpStatusItem() {
         // A crowded menu bar puts the newest icon furthest left, where the MacBook notch hides it.
-        // Ask for a spot near the clock instead (Tara can still ⌘-drag it anywhere; macOS remembers).
+        // Ask for a spot near the clock instead (the user can still ⌘-drag it anywhere; macOS remembers).
         let posKey = "NSStatusItem Preferred Position ModelPickerStatus"
         if UserDefaults.standard.object(forKey: posKey) == nil { UserDefaults.standard.set(520.0, forKey: posKey) }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

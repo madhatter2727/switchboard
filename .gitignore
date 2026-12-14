@@ -38,3 +38,11 @@ __pycache__/
 *.pyc
 # README screenshots
 !docs/*.png
+
+# Moved out of the repo (GitHub upkeep, Dec 14, 2026); copies in ~/Projects/model-picker-backups/
+PORT-PROGRESS.md
+bench/*
+!bench/final/
+bench/final/*
+!bench/final/SUMMARY.md
+!bench/final/results.json

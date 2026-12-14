@@ -25,14 +25,14 @@ let BIGBRAIN_AGENT=true; // Nov 13: passed the tool-call test (Desktop/Downloads
 // Big Brain is agent-capable but starts with Agent mode OFF (an agent turn re-reads ~6-8K tokens, about 2-3 minutes on this Mac);
 // it switches Agent mode on by itself when a message is about the Mac or the web (needMac/needWeb), like Auto does.
 const agentDefault=m=>isAgent(m)&&!/gemma-4-26b-a4b/i.test(m||'');
-const UPSTREAM={}; // Dec 11 (Tara): Spark's real folder is filled at startup by act('upstream','spark'). No home-folder path lives in this file.
+const UPSTREAM={}; // Dec 11: Spark's real folder is filled at startup by act('upstream','spark'). No home-folder path lives in this file.
 const up=(e,m)=>UPSTREAM[e]||m;
-// Nov 2 (Tara, 4:51 PM ET): a lean model list. These are hidden from the list only: their files stay on disk, the 7777 helper still serves them
+// Nov 2 (4:51 PM ET): a lean model list. These are hidden from the list only: their files stay on disk, the 7777 helper still serves them
 // (Ask My Mac uses Spark), and Switchboard no longer checks hidden engines. Undo: take a name out of these two lines and reinstall.
-const HIDDEN_ENGINES=new Set(['lmstudio','magnitude','ollama','spark','bonsai27b','bonsai25']); // Nov 27 (Tara): Bonsai 2.5 27B pulled from Switchboard on the Air (too heavy for 16 GB); files kept for the Mac mini
+const HIDDEN_ENGINES=new Set(['lmstudio','magnitude','ollama','spark','bonsai27b','bonsai25']); // Nov 27: Bonsai 2.5 27B pulled from Switchboard on the Air (too heavy for 16 GB); files kept for the Mac mini
 const HIDDEN_MODELS=/^(?:qwen3\.5-9b-heretic-mlx-mxfp4|spark-x2\.5-4b-mlx-4bit|bonsai-2-27b-jang-crack-1\.75bit|qwen2\.5-1\.5b-instruct-4bit|bark_mlx_fp16)$/i;
-const MANUAL_ONLY_RX=/^qwen3\.5-9b-mlx-4bit$/i; // Nov 2 (Tara): Osaurus Qwen3.5 9B, picked by hand only; sees pictures and can use the file/folder tools; never chosen by Auto
-const isAgent=m=>!/3d-coder/i.test(m)&&((BIGBRAIN_AGENT&&/gemma-4-26b-a4b/i.test(m||''))||MANUAL_ONLY_RX.test(m||'')||/raptor|spark|bonsai-2-(4b|9b|27b)|bonsai-2\.5-27b|twil|ornith/i.test(m)); // Nov 13 (Tara): TwIL and Ornith are agent-capable too. Nov 25: Ternary Bonsai 2.5 27B uses the same tools, Agent mode on by default like the other Bonsais
+const MANUAL_ONLY_RX=/^qwen3\.5-9b-mlx-4bit$/i; // Nov 2: Osaurus Qwen3.5 9B, picked by hand only; sees pictures and can use the file/folder tools; never chosen by Auto
+const isAgent=m=>!/3d-coder/i.test(m)&&((BIGBRAIN_AGENT&&/gemma-4-26b-a4b/i.test(m||''))||MANUAL_ONLY_RX.test(m||'')||/raptor|spark|bonsai-2-(4b|9b|27b)|bonsai-2\.5-27b|twil|ornith/i.test(m)); // Nov 13: TwIL and Ornith are agent-capable too. Nov 25: Ternary Bonsai 2.5 27B uses the same tools, Agent mode on by default like the other Bonsais
 const isEmbed=m=>/embed/i.test(m)||m==='foundation';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -51,7 +51,7 @@ async function refresh(){
  S.proxy=!!(await getJSON('http://127.0.0.1:7777/v1/models',2));
  render()}
 const AUTOCUR='Auto · picks the best model for each message';
-function selectAuto(){if(S.busy||S.switching)return false;closeModelMenu();S.auto=true;if(S.chat){S.chat.auto=true;S.chat.lock=null;if(S.chat.messages.length)saveChat(S.chat)}$('cur').textContent=AUTOCUR;$('agent').checked=false;if(S.chat)S.chat.agent=false;showChat();render();agentUI();return true} // Dec 11 (Tara): Auto again clears the lock. The same chat continues, and the next message is routed fresh.
+function selectAuto(){if(S.busy||S.switching)return false;closeModelMenu();S.auto=true;if(S.chat){S.chat.auto=true;S.chat.lock=null;if(S.chat.messages.length)saveChat(S.chat)}$('cur').textContent=AUTOCUR;$('agent').checked=false;if(S.chat)S.chat.agent=false;showChat();render();agentUI();return true} // Dec 11: Auto again clears the lock. The same chat continues, and the next message is routed fresh.
 function agentUI(){if(S.auto){$('agent').disabled=true;const L=S.chat&&S.chat.lock;$('agentBox').className=L&&L.agent?'':'off';$('agent').checked=!!(L&&L.agent);
   $('agentNote').textContent=L?('Auto is using '+L.name+' for this chat'+(L.agent?' with Agent mode (file and folder tools) on.':'.')+' Pick another model or Auto again any time to change it, the conversation stays.'):'Auto picks a model on your first message and keeps it for this chat. Pick another model or Auto again any time to change it, the conversation stays.';return}
  const ok=S.sel&&isAgent(S.sel.m);$('agent').disabled=!ok;$('agentBox').className=ok?'':'off';if(!ok)$('agent').checked=false;
@@ -72,7 +72,7 @@ function roomChars(eid,m,msgs){return Math.max(2000,(ctxFor(eid,m)-OUT_RESERVE-T
 function maxOut(eid,m,msgs){return Math.max(1024,Math.min(eid==='little3d'?30000:16384,ctxFor(eid,m)-TOOL_SCHEMA-tok(msgs)))} // Nov 1: little3d up to 30000, still capped by context left
 // History never gets silently cut: if it is too big for the model, the oldest tool results (then oldest turns) are swapped for a plain note saying so.
 function fitHistory(api,eid,m,keepFrom){api=api.map(x=>({...x}));const lim=ctxFor(eid,m)-OUT_RESERVE-TOOL_SCHEMA;
- for(let i=1;i<keepFrom&&tok(api)>lim;i++){const x=api[i];if(x.role==='tool'&&typeof x.content==='string'&&x.content.length>400)x.content='[Earlier tool result ('+x.content.length+' characters) not re-sent: too big for this model together with the rest of the chat. Call the tool again if you need it.]'} // Dec 11 (Tara): a tool result that is not text must not throw when a smaller model takes the chat
+ for(let i=1;i<keepFrom&&tok(api)>lim;i++){const x=api[i];if(x.role==='tool'&&typeof x.content==='string'&&x.content.length>400)x.content='[Earlier tool result ('+x.content.length+' characters) not re-sent: too big for this model together with the rest of the chat. Call the tool again if you need it.]'} // Dec 11: a tool result that is not text must not throw when a smaller model takes the chat
  let dropped=0;while(tok(api)>lim&&api.length>2&&1<keepFrom-dropped){const x=api[1];if(x.role==='system')break;api.splice(1,1);dropped++}
  if(dropped)api.splice(1,0,{role:'user',content:'[Note from the app: '+dropped+' earlier messages of this chat were not re-sent because the chat is longer than this model can hold. They are still saved in the chat.]'},{role:'assistant',content:'Understood.'});
  return api}
@@ -90,8 +90,8 @@ async function digest(text,label,question,eid,m,progress,depth=0){
  let all=notes.join('\n\n');
  if(all.length>size&&depth<6)all=await digest(all,label,question,eid,m,progress,depth+1);
  return all}
-function lockLabel(L){return 'Auto picked '+L.name+' ('+L.why+'). Pick another model or Auto again any time, the conversation stays.'} // Dec 11 (Tara): still starts with "Auto picked" so the cord mark stays. The chat is not stuck on that model.
-// Dec 11 (Tara): the same friendly name the header uses. A hand-picked reply says "Answered by" that name. Auto keeps lockLabel.
+function lockLabel(L){return 'Auto picked '+L.name+' ('+L.why+'). Pick another model or Auto again any time, the conversation stays.'} // Dec 11: still starts with "Auto picked" so the cord mark stays. The chat is not stuck on that model.
+// Dec 11: the same friendly name the header uses. A hand-picked reply says "Answered by" that name. Auto keeps lockLabel.
 function friendlyModel(e,m){const eng=ENGINES.find(x=>x.id===e);return LABEL[m]||((eng?eng.name:(e||''))+' · '+(m||''))}
 function answeredBy(e,m){if(!e||!m)return '';return 'Answered by '+friendlyModel(e,m)}
 function replyModel(e,m){if(e==null&&S.sel){e=S.sel.e;m=S.sel.m}if(!e||!m)return undefined;return {e,m,name:friendlyModel(e,m)}}
@@ -136,12 +136,12 @@ function render(){agentUI();
 // status lights: green = ready, yellow = waking up (the app says "Starting X…"), hollow = off. Reads the status text only; nothing here starts or stops anything.
 function lightsWake(){const t=($('status').textContent||'');const w=ENGINES.find(x=>t==='Starting '+x.name+'…');
  document.querySelectorAll('#engines [data-eid]').forEach(el=>el.classList.toggle('wake',!!w&&el.dataset.eid===w.id&&!el.classList.contains('on')))}
-function autoTitle(L){if(!L)return AUTOCUR;return 'Auto · '+(LABEL[L.m]||L.name||friendlyModel(L.e,L.m))} // Dec 11 (Tara): header and pill after Auto has chosen
+function autoTitle(L){if(!L)return AUTOCUR;return 'Auto · '+(LABEL[L.m]||L.name||friendlyModel(L.e,L.m))} // Dec 11: header and pill after Auto has chosen
 function updateChip(){const el=$('curChip');if(!el)return;let k='auto',c='#F29A8A';
  if(!S.auto&&S.sel){const b=brandOf(S.sel.m+' '+S.sel.e);k=b.icon;c=b.c1}
  else if(S.auto&&S.chat&&S.chat.lock){const b=brandOf(S.chat.lock.m+' '+S.chat.lock.e);k=b.icon;c=b.c1}
  el.style.background=c;el.innerHTML=IC(k,20);syncPill()}
-// Dec 11 (Tara): the composer pill. Same chat stays; the next message goes to whatever is picked.
+// Dec 11: the composer pill. Same chat stays; the next message goes to whatever is picked.
 function closeModelMenu(){const m=$('modelMenu'),p=$('modelPill');if(!m||m.hidden)return;m.hidden=true;if(p){p.setAttribute('aria-expanded','false');p.classList.remove('open')}}
 function syncPill(){const pill=$('modelPill');if(!pill)return;
  const txt=$('modelPillText'),ic=pill.querySelector('.mpic'),ch=pill.querySelector('.mpchev');
@@ -234,7 +234,7 @@ function saveChat(c){c.updated=Date.now();act('saveChat','',{id:c.id,json:JSON.s
 function newChat(){closeModelMenu();S.chat={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'New chat',created:Date.now(),updated:Date.now(),engine:S.auto?null:S.sel?.e||null,model:S.auto?null:S.sel?.m||null,auto:S.auto,lock:null,agent:S.auto?false:(S.sel?agentDefault(S.sel.m):undefined),messages:[],saved:false};if(S.auto){$('cur').textContent=AUTOCUR;$('agent').checked=false}if(!S.auto&&S.sel)$('agent').checked=isAgent(S.sel.m);showChat();agentUI()}
 function showChat(){const c=$('chat');c.innerHTML='';
  if(!S.chat||!S.chat.messages.length)c.innerHTML='<div class="empty"><div class="wlogo">'+LOGO(64)+'</div><h2>What shall we do today?</h2><p>'+(S.auto?'Ready. Just type what you want. Auto picks the right model for you.':S.sel?'Ready. Say hi to '+esc(S.sel.m)+'.':'Pick a model on the left, then say hi.')+'</p></div>';
- else{S.hist=true;try{S.chat.messages.forEach(m=>m.role==='step'?addStep(m):addMsg(m.role==='user'?'user':'assistant',m.content,m.role==='assistant'?viaShown(m.via,m):m.via,m))}finally{S.hist=false}}renderChats();updateChip()} // Dec 11 (Tara): a saved reply with no footer still says who answered, when the model was stored. Older chats stay unlabeled.
+ else{S.hist=true;try{S.chat.messages.forEach(m=>m.role==='step'?addStep(m):addMsg(m.role==='user'?'user':'assistant',m.content,m.role==='assistant'?viaShown(m.via,m):m.via,m))}finally{S.hist=false}}renderChats();updateChip()} // Dec 11: a saved reply with no footer still says who answered, when the model was stored. Older chats stay unlabeled.
 function renderChats(){const box=$('chats');box.innerHTML='';
  if(!S.chats.length)box.innerHTML='<div class="sub" style="margin-left:0">No saved chats yet.</div>';
  for(const c of S.chats){const d=document.createElement('div');d.className='ch'+(S.chat&&S.chat.id===c.id?' sel':'');
@@ -245,7 +245,7 @@ function renderChats(){const box=$('chats');box.innerHTML='';
   box.appendChild(d)}}
 function openChat(id){if(S.busy)return;closeModelMenu();const c=S.chats.find(x=>x.id===id);if(!c)return;S.chat=c;S.auto=!!c.auto;
  if(S.auto&&!c.lock&&c.messages.length&&c.engine&&c.model)c.lock={e:c.engine,m:c.model,name:c.model,why:'earlier chat',agent:isAgent(c.model)};
- if(S.auto)$('cur').textContent=autoTitle(c.lock); // Dec 11 (Tara): Auto keeps its pick, and you can change it without starting over
+ if(S.auto)$('cur').textContent=autoTitle(c.lock); // Dec 11: Auto keeps its pick, and you can change it without starting over
  if(S.auto&&c.lock)S.sel={e:c.lock.e,m:c.lock.m};
  if(!S.auto&&c.model)$('agent').checked=typeof c.agent==='boolean'?c.agent:agentDefault(c.model);
  if(!S.auto&&c.engine&&c.model){S.sel={e:c.engine,m:c.model};writeState();const e=ENGINES.find(x=>x.id===c.engine);$('cur').textContent=LABEL[c.model]||((e?e.name:c.engine)+' · '+c.model)}
@@ -265,7 +265,7 @@ async function ensureEngine(eid,mid){
    if(!ok){status('');return false}} // Nov 1: little3d 180s. Nov 2: on demand; Nov 23: any cold start shows “Starting the model…” in the chat
  if(eid==='magnitude'&&S.magLoaded!==mid){status('Loading model into Magnitude…');await act('load','magnitude',{model:mid});S.magLoaded=mid}
  status('');return true}
-async function restoreEngine(prev){ // Dec 11 (Tara): if the model we switched to never starts, bring the previous one back
+async function restoreEngine(prev){ // Dec 11: if the model we switched to never starts, bring the previous one back
  if(!prev)return;const e=ENGINES.find(x=>x.id===prev.e);status('Starting '+(e?e.name:prev.e)+' again…');
  const ok=await ensureEngine(prev.e,prev.m);
  if(!ok)addMsg('err','Could not bring '+(e?e.name:prev.e)+' back. Pick another model when you are ready.');else status('')}
@@ -278,7 +278,7 @@ async function pick(eid,mid,keepAuto){
    else if(prev.e==='magnitude'){await act('stop','magnitude');S.magLoaded=null;stopped=true}
    else if(prev.e==='ollama'){await nativeNet({url:'http://127.0.0.1:11434/api/generate',method:'POST',body:JSON.stringify({model:prev.m,keep_alive:0}),timeout:10});stopped=true}}
   if(!(await ensureEngine(eid,mid))){if(!((eid==='lfm3vl'||eid==='bonsai25')&&keepAuto))addMsg('err','Could not start '+(e?e.name:eid)+'. Try opening it yourself once.');
-   if(stopped&&prev&&!keepAuto&&!S.holdEngine)await restoreEngine(prev);return} // Dec 11 (Tara): do not leave the chat pointing at a model we just stopped
+   if(stopped&&prev&&!keepAuto&&!S.holdEngine)await restoreEngine(prev);return} // Dec 11: do not leave the chat pointing at a model we just stopped
   if(!keepAuto){S.auto=false;if(S.chat){S.chat.auto=false;S.chat.lock=null}} // hand pick leaves Auto; the same chat stays
   S.sel={e:eid,m:mid};writeState();
   if(!S.chat||S.chat.messages.length===0)newChat();
@@ -305,7 +305,7 @@ async function copyText(t){t=String(t==null?'':t);
  try{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0;left:-9999px;top:0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return !!ok}catch{return false}}
 function rawOf(d){if(d._raw!=null)return d._raw;const c=d.cloneNode(true);c.querySelectorAll('.via,.mtime,.cpy,.attrow,.play,.frow').forEach(x=>x.remove());return c.textContent}
 // ---- Read aloud (Nov 10, Nov 13): Kokoro-82M on 127.0.0.1:8123, started on demand ----
-// Nov 13 (Tara's notes, item 3): 28 English voices with a sample button, speed 1x-2x (Kokoro's own speed setting),
+// Nov 13 (item 3): 28 English voices with a sample button, speed 1x-2x (Kokoro's own speed setting),
 // markdown symbols stripped so it never says "asterisk", a short first sentence first, the next part made while one plays,
 // and the voice warmed up early (app open / sending a message, once Read aloud has been used; hovering the button).
 const RA={gen:0,audio:null,btn:null,warming:null,lastStartMs:null,mute:false};
@@ -394,7 +394,7 @@ function decorate(d,ts,raw){d.querySelectorAll(':scope>.mtime,:scope>.cpy,:scope
  b.onclick=async e=>{e.stopPropagation();if(await copyText(rawOf(d))){b.classList.add('done');b.innerHTML=IC('check',15);b.title='Copied';setTimeout(()=>{b.classList.remove('done');b.innerHTML=IC('copy',15);b.title='Copy'},1400)}};d.appendChild(b)}
 function stripThink(t){t=String(t||'').replace(/<think>[\s\S]*?<\/think>\s*/gi,'');const k=t.toLowerCase().lastIndexOf('</think>');return k>=0?t.slice(k+8).replace(/^\s+/,''):t} // Nov 1: closed <think>…</think> was left in the reply before
 function htmlReply(t){t=stripThink(t);if(!t||/```/.test(t))return t;const s=t.trim(),i=s.search(/<!doctype html\b|<html(?:\s[^>]*)?>/i);if(i<0)return t;const lead=s.slice(0,i).trim(),body=s.slice(i);if(lead.length>240||/<[a-z!]/i.test(lead))return t;if((body.match(/<\/?[a-z!][^>]*>/gi)||[]).length<4||!/<\/html\s*>|<body[\s>]/i.test(body))return t;return (lead?lead+'\n\n':'')+'```html\n'+body.trim()+'\n```'} // Nov 1: bare HTML doc (one sentence first is ok) Plays like a ```html fence
-function addMsg(cls,text,via,mo){if(cls==='assistant')via=viaShown(via,mo);const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';const d=document.createElement('div');d.className='msg '+cls; // Dec 11 (Tara): errors and notes are not 'assistant' with a model, so they get no "Answered by" line
+function addMsg(cls,text,via,mo){if(cls==='assistant')via=viaShown(via,mo);const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';const d=document.createElement('div');d.className='msg '+cls; // Dec 11: errors and notes are not 'assistant' with a model, so they get no "Answered by" line
  if(cls==='assistant')text=htmlReply(text);
  if(cls==='assistant'&&/```/.test(text||''))richText(d,text,mo);else if(cls==='assistant')mdInto(d,text);else d.textContent=text;
  if(mo&&mo.atts&&mo.atts.length){const r=document.createElement('div');r.className='attrow';mo.atts.forEach(a=>{const c=document.createElement('span');c.className='chip';c.innerHTML=IC(a.kind==='image'?'img':'doc',14);c.append(' '+a.name);r.appendChild(c)});d.appendChild(r)}
@@ -435,7 +435,7 @@ function preferDocxPath(path,userText){
 
 
 function chatNote(t){const n=document.createElement('div');n.className='attnote';n.textContent=t;const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';c.appendChild(n);c.scrollTop=c.scrollHeight}
-function switchNote(t){ // Dec 11 (Tara): one quiet line in the chat. Not stored on the chat, so it is never sent to a model.
+function switchNote(t){ // Dec 11: one quiet line in the chat. Not stored on the chat, so it is never sent to a model.
  if(!S.chat||!S.chat.messages||!S.chat.messages.length)return;
  document.querySelectorAll('#chat .switchnote').forEach(n=>n.remove());
  const n=document.createElement('div');n.className='attnote switchnote';n.textContent=t;const c=$('chat');if(c.querySelector('.empty'))c.innerHTML='';c.appendChild(n);c.scrollTop=c.scrollHeight}
@@ -453,7 +453,7 @@ function visionRoute(){
  if(haveModel('bonsai4b'))return mk('bonsai4b',ALIAS.bonsai4b,'Bonsai 4B');
  if(haveModel('bonsai9b'))return mk('bonsai9b',ALIAS.bonsai9b,'Bonsai 9B');
  return null} // Nov 2: the old "a Gemma 4 model / any other picture model" steps never fired (LFM3-VL and Bonsai are always installed) and were removed
-// Nov 13 (Tara): in Auto she just types. Current/news/look-up questions and links go to the web, Mac requests to an
+// Nov 13: in Auto the user just types. Current/news/look-up questions and links go to the web, Mac requests to an
 // agent model with Agent mode on, everything else is plain chat. Same simple keyword rules as before (Oct 18).
 const WEB_RX=/\b(?:news|headlines?|latest|this (?:week|weekend|month|morning|evening)|today(?:'|’)?s|tonight|yesterday|right now|currently|at the moment|recent(?:ly)?|look (?:it |this |that )?up|look up|search (?:the )?(?:web|internet|online)|search for|google|on the (?:web|internet)|online|weather|forecast|stock price|price of|how much (?:is|does|are) .{0,30}cost|scores?|who won|release date|came out|announced|election results?)\b/i;
 const needWeb=t=>URL_RX.test(t)||WEB_RX.test(t);
@@ -524,7 +524,7 @@ async function autoSwitch(text){
  if(r.e==='bonsai25'&&(!S.sel||S.sel.e!=='bonsai25')){ // Nov 27: Bonsai 2.5 didn't start: use Bonsai 9B and don't try Bonsai 2.5 again this session
   S.b25Down=true;if(S.chat&&S.chat.lock&&S.chat.lock.e==='bonsai25')S.chat.lock=null;
   r=autoRoute(text);r={...r,agent:!!r.agent||isAgent(r.m),why:r.why+' · Bonsai 2.5 did not start'};S.lastAuto=r;status('Auto: Bonsai 2.5 did not start, switching to '+r.name+'…');await pick(r.e,r.m,true);status('')}
- if(!S.sel||S.sel.e!==r.e){if(wasSel&&(!S.sel||S.sel.e===wasSel.e))await restoreEngine(wasSel);return null} // Dec 11 (Tara): if nothing started, put the previous model back
+ if(!S.sel||S.sel.e!==r.e){if(wasSel&&(!S.sel||S.sel.e===wasSel.e))await restoreEngine(wasSel);return null} // Dec 11: if nothing started, put the previous model back
  if(noVis)chatNote('No picture-capable model is available, so Photo Reader described it.');
  if(S.chat&&!S.chat.lock)S.chat.lock={e:r.e,m:r.m,name:r.name,why:r.why,agent:r.agent}; // after pick(): pick may swap in a fresh empty chat
  $('agent').checked=!!r.agent;$('cur').textContent=autoTitle(r);agentUI();updateChip();return r}
@@ -574,7 +574,7 @@ async function send(text){warmKokoro();
  if(!(await pictureGate(S.camSend)))return '';
  let via='';
  if(S.auto){S.chat.auto=true;if(S.busy||S.switching)return '';const r=await autoSwitch(text);if(!r){addMsg('err','Auto could not start a model. Try picking one yourself.');return ''}via=lockLabel(r)}
- else via=S.sel?answeredBy(S.sel.e,S.sel.m):''; // Dec 11 (Tara): a model picked by hand still says who answered. Auto's sentence stays as it is.
+ else via=S.sel?answeredBy(S.sel.e,S.sel.m):''; // Dec 11: a model picked by hand still says who answered. Auto's sentence stays as it is.
  S.via=via;
  if(!S.sel){addMsg('err','Pick a model first.');return ''}
  if(S.needTools){S.needTools=false;if(isAgent(S.sel.m)){$('agent').checked=true;agentUI()}}
@@ -649,13 +649,13 @@ window.__selftest_auto=async(qs)=>{await boot;const out=[];
   // auto-approve nothing: file tasks here are read-only questions
   reply=await p;out.push({q,picked:S.lastAuto&&S.lastAuto.name,why:S.lastAuto&&S.lastAuto.why,engine:S.sel&&S.sel.e,agent:$('agent').checked,label:(document.querySelector('#chat .msg.assistant .via')||{}).textContent||null,reply:String(reply).slice(0,160),ms:Date.now()-t})}
  return JSON.stringify(out,null,1)};
-// Dec 11 (Tara): ask the app for Spark's folder. Does not wait, and a failure leaves UPSTREAM empty (the alias is sent instead).
+// Dec 11: ask the app for Spark's folder. Does not wait, and a failure leaves UPSTREAM empty (the alias is sent instead).
 const boot=(async()=>{act('upstream','spark').then(u=>{if(u&&u.model)UPSTREAM.spark=u.model}).catch(()=>{});try{const p=await act('prefsGet','',{key:'collapsed'});if(Array.isArray(p.value))S.collapsed=new Set(p.value)}catch{}try{const v=await act('prefsGet','',{key:'readAloudVoice'});if(v&&RA_VOICE_IDS.has(v.value))S.readAloudVoice=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudSpeed'});if(v&&RA_SPEEDS.includes(v.value))S.readAloudSpeed=v.value}catch{}try{const v=await act('prefsGet','',{key:'readAloudUsed'});S.readAloudUsed=!!(v&&v.value===true)}catch{}try{const v=await act('prefsGet','',{key:'talkPatient'});S.talkPatient=!!(v&&v.value===true);talkApplyPause()}catch{}warmKokoro();await loadChats();newChat();await refresh()})();
 setInterval(()=>{if(!S.switching&&!S.busy)refresh()},6000);
 
 // ---------- Agent mode ----------
 const TOOLS=[
- // Nov 13 (Tara's notes, item 5): read-only web tools (DuckDuckGo, no account or key). They never change anything, so no Approve card.
+ // Nov 13 (item 5): read-only web tools (DuckDuckGo, no account or key). They never change anything, so no Approve card.
  ['web_search','Search the web (DuckDuckGo) and get the top results: title, link and a short snippet. Use it for recent or current things (news, this week, latest, prices, scores, release dates) or when the user asks you to look something up online. Read-only.',{query:['string','What to search for, in a few words.'],recent:['string','Optional: day, week, month or year to only get recent pages.']},['query']],
  ['read_web_page','Read the text of one public web page (a link the user gave you, or a search result). Read-only. Long pages are cut to the first part.',{url:['string','The full link, starting with https://']},['url']],
  ['list_folder','List the files and folders directly inside one folder. Very big folders come in pages; the result says how to get the next page.',{path:['string','Folder path. A name like Downloads is looked up inside the home folder.'],offset:['integer','Optional: start at this item number (from a MORE note).']},['path']],
@@ -685,7 +685,7 @@ const TOOLS=[
 // NEVER auto-approved, even when ON: trash_items (moving to the Trash / deleting). Instant-command confirmations (typed requests like "move my screenshots...") also always ask.
 const AUTO_OK=['edit_file','copy_items','create_folder','move_items','rename_item','create_calendar_event','create_spreadsheet','create_pdf','add_reminder','create_slideshow'];
 const CHANGING=['move_items','rename_item','copy_items','create_folder','trash_items','create_calendar_event','edit_file','create_spreadsheet','create_pdf','add_reminder','create_slideshow'];
-// Nov 13 (Tara's notes, item 1): chat first. Agent models answer normal questions in plain conversation and only reach for
+// Nov 13 (item 1): chat first. Agent models answer normal questions in plain conversation and only reach for
 // Mac tools when the user clearly asks for something on this Mac; web tools for recent things or links.
 // Nov 13 (M5): this text must be byte-identical for every message of a chat, so model servers can reuse the work they already did on it
 // (prompt caching). Anything that changes per message (the time, routing hints, reminders) goes in a note at the end of that user message.
@@ -1271,7 +1271,7 @@ async function readDoc(path,name){
  out.remove();const r=s.result||{};
  if(s.state==='error'&&!r.read){addMsg('err',s.note||'The document reader could not read it.');return}
  const msg=(s.state==='stopped'?'Stopped. ':'Done. ')+'Read '+(r.read||0)+' of '+(r.pages||s.total)+' pages of "'+name+'"'+(s.avgSecs?' (about '+Math.round(s.avgSecs)+' s a page)':'')+(s.failed?'. '+s.failed+' pages could not be read':'')+'. The text is saved, and you can open it below.\n\nAsk me anything about it in this chat. I\'ll answer from the pages and say which page each fact is on.'+(s.preview?'\n\nStart of the text:\n'+s.preview+(s.preview.length>=1500?' …':''):'');
- const am={role:'assistant',content:msg,via:'LightOnOCR-3 (document reader, on this Mac)',model:{e:'ocr',m:'lightonocr',name:'LightOnOCR-3'},ts:Date.now(),docOpen:r.openMd}; // Dec 11 (Tara): remember who answered
+ const am={role:'assistant',content:msg,via:'LightOnOCR-3 (document reader, on this Mac)',model:{e:'ocr',m:'lightonocr',name:'LightOnOCR-3'},ts:Date.now(),docOpen:r.openMd}; // Dec 11: remember who answered
  ch.messages.push(am);ch.doc={id:s.id,name,path,read:r.read,pages:r.pages};saveChat(ch);addMsg('assistant',msg,am.via,am)}
 const _stopD=$('stop').onclick;$('stop').onclick=()=>{if(S.docReading){act('docStop','');status('Stopping after this page…');setTimeout(()=>status(''),4000);return}if(_stopD)_stopD()};
 async function sendDoc(text){
@@ -1721,7 +1721,7 @@ const _stM2=window.__selftest;window.__selftest=async(m,e,x)=>{if(m!=='m2ask')re
  const out={model:mid,agentMode:$('agent').checked,web:S.web,question:x,ms:Date.now()-t,tools:steps.map(z=>z.tool),steps:steps.map(z=>z.text+' -> '+String(z.result).slice(0,200)),reply:reply.slice(0,1500),links:(reply.match(/https?:\/\/[^\s)\]]+/g)||[]).slice(0,8)};
  S.web=false;webUI();await sleep(500);$('chat').scrollTop=1e9;return JSON.stringify(out,null,1)};
 
-// ---------- Talk mode (Nov 13, Tara's notes item 2) ----------
+// ---------- Talk mode (Nov 13, item 2) ----------
 // Hands-free: listen (on-device speech, same recognizer as the mic) -> a short pause with no new words ends the turn ->
 // send as a normal message (Auto routing, Agent mode and web all apply) -> read the reply aloud with Read aloud
 // (her voice and speed) -> listen again. The mic is off while thinking and speaking, so it never hears itself.
@@ -2215,7 +2215,7 @@ const _stM14T=window.__selftest;window.__selftest=async(m,e,x)=>{
  }
  out.ok=out.runs.length===parts.length&&out.runs.every(r=>r.ok);
  return JSON.stringify(out,null,1)};
-// Dec 11 (Tara): selftest "switch". One chat, three turns, each model chosen from the model button (not the left list). Args are E1@M1 and E2@M2. Saves only this test chat, and does not touch the Agent box.
+// Dec 11: selftest "switch". One chat, three turns, each model chosen from the model button (not the left list). Args are E1@M1 and E2@M2. Saves only this test chat, and does not touch the Agent box.
 const _stSw=window.__selftest;window.__selftest=async(mode,eid,mid)=>{
  if(mode!=='switch')return _stSw(mode,eid,mid);
  await boot;await sleep(300);
