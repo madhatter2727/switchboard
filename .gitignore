@@ -36,3 +36,5 @@ test-sandbox/m3chats/
 test-sandbox/photos/
 __pycache__/
 *.pyc
+# README screenshots
+!docs/*.png

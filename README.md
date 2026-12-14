@@ -114,6 +114,29 @@ Switchboard --route-auto 'BODY_JSON'   # show which model Auto would pick, sendi
 
 Everything runs on your Mac. Chats, notes, recordings and search indexes are stored locally in `~/Library/Application Support/Model Picker/` (the folder keeps its old name so upgrades keep your data). No keys, chats, photos or model files are kept in this repo.
 
+## Screenshot
+
+The built-in "How to use Switchboard" guide, including the "Change the model any time" section added with mid-chat model switching.
+
+![Switchboard help guide](docs/switchboard-help.png)
+
+## Milestones
+
+- Oct 21, 2026: Model Picker core: Auto routing, model groups, attachments, saved web pages, documents read in full, on-demand engines. Renamed to Switchboard.
+- Oct 21, 2026: Picture fixes, Apple Notes/Pages tools, menu bar icon, delete-all-chats, speech with macOS 26 SpeechAnalyzer.
+- Oct 22, 2026: Apple (built-in) model via Apple Brain; voice click-to-start/stop; new app icon.
+- Oct 27, 2026: New look (Beauty M1 and M2), memory bar, Auto approve, vision-aware Auto.
+- Oct 29, 2026: Notes (record, search, edit, ask), document reading with OCR, Search my files.
+- Nov 1–2, 2026: 3D scenes with 3D Coder, auto-fix, Think harder; Qwen3.5 9B; lean model list.
+- Nov 10, 2026: Read aloud on each reply.
+- Nov 13, 2026: Read aloud M1 with Kokoro voices and speeds; M2 web search and page reading; M3 hands-free Talk mode; M4 Gemma 4 26B (Big Brain); M5 faster replies through prompt caching.
+- Nov 16, 2026: M6 newest Raptor support.
+- Nov 18, 2026: M7 Typd dictation and Open in Finder; M8 spreadsheets; M9 PDFs; M10 reminders; M11 slideshows; M12 PowerPoint, Keynote, and Numbers reading.
+- Nov 19, 2026: M13 in-app help guide.
+- Nov 23, 2026: M14 Notes flow, result rows with Undo/Open/Edit, Talk pause handling; M15 Talk restart, Auto by job size, Word docs; M16 truthful Reminders and Calendar Undo, today's date for every model, full slideshows.
+- Nov 25–27, 2026: Bonsai 2.5 27B added as a hand-pick model, then removed because it slowed the Mac; coding back on Bonsai 9B.
+- Dec 11, 2026: Home-folder paths removed from the web app; every reply shows which model answered; **mid-chat model switching** from a button above the message box or the sidebar, with the conversation kept; Help guide fix; README rewrite and milestone self-test.
+
 ## Status
 
-An actively developed personal project. Milestone-by-milestone history is in the git log.
+An actively developed personal project.
